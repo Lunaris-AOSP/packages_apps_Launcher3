@@ -822,4 +822,10 @@
     <string name="widget_stack_swipe_direction">Swipe direction</string>
     <string name="widget_stack_swipe_horizontal">Left / Right</string>
     <string name="widget_stack_swipe_vertical">Up / Down</string>
+
+    <string name="widgets_category_title">Widgets</string>
+    <string name="widget_blur_title">Widget glass</string>
+    <string name="widget_blur_summary">Apply translucent glass blur to widget backgrounds</string>
+    <string name="widget_clear_background_title">Remove widget backgrounds</string>
+    <string name="widget_clear_background_summary">Make widget backgrounds transparent</string>
 </resources>
