@@ -208,6 +208,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     private AnimatorSet mCurrentAnimator;
     private boolean mIsAnimatingClosed = false;
+    @Nullable
+    private FolderJellyAnimator mJellyAnimator;
+    private float mLastAnimationTravelX;
+    private float mLastAnimationTravelY;
 
     // Folder can be displayed in Launcher's activity or a separate window (e.g. Taskbar).
     // Anything specific to Launcher should use mLauncherDelegate, otherwise should
@@ -584,6 +588,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected void onDetachedFromWindow() {
+        resetJellyAnimator();
         CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
         if (mBackdropBlur != null) {
             mBackdropBlur.setEnabled(false);
@@ -800,6 +805,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         if (!shouldAnimateOpen(items)) {
             return;
         }
+        resetJellyAnimator();
+        if (mFolderIcon != null) {
+            mFolderIcon.cancelJellyAndResetIfRunning();
+        }
         Folder openFolder = getOpen(mActivityContext);
         closeOpenFolder(openFolder);
 
@@ -991,9 +1000,36 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private void cancelRunningAnimations() {
+        resetJellyAnimator();
         if (mCurrentAnimator != null && mCurrentAnimator.isRunning()) {
             mCurrentAnimator.cancel();
         }
+    }
+
+    private FolderJellyAnimator getOrCreateJellyAnimator() {
+        if (mJellyAnimator == null) {
+            mJellyAnimator = new FolderJellyAnimator(this);
+        }
+        return mJellyAnimator;
+    }
+
+    private void resetJellyAnimator() {
+        if (mJellyAnimator != null) {
+            mJellyAnimator.reset();
+        }
+    }
+
+    void setLastAnimationTravel(float travelDx, float travelDy) {
+        mLastAnimationTravelX = travelDx;
+        mLastAnimationTravelY = travelDy;
+    }
+
+    void playOpenJelly(float travelDx, float travelDy) {
+        getOrCreateJellyAnimator().playOpenJelly(travelDx, travelDy);
+    }
+
+    void playCloseImpactJelly(float travelDx, float travelDy, float pivotX, float pivotY) {
+        getOrCreateJellyAnimator().playCloseJelly(travelDx, travelDy, pivotX, pivotY);
     }
 
     private void animateClosed() {
@@ -1017,6 +1053,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                 .createAnimatorSet(/* isOpening */ false);
 
         animatorSet.addListener(new AnimatorListenerAdapter() {
+            private boolean mWasCancelled;
+
             @Override
             public void onAnimationStart(Animator animation) {
                 setWindowInsetsAnimationCallback(null);
@@ -1024,11 +1062,16 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             }
 
             @Override
+            public void onAnimationCancel(Animator animation) {
+                mWasCancelled = true;
+            }
+
+            @Override
             public void onAnimationEnd(Animator animation) {
                 if (mKeyboardInsetAnimationCallback != null) {
                     setWindowInsetsAnimationCallback(mKeyboardInsetAnimationCallback);
                 }
-                closeComplete(true);
+                closeComplete(true, !mWasCancelled);
                 announceAccessibilityChanges();
                 mIsAnimatingClosed = false;
             }
@@ -1050,6 +1093,17 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private void closeComplete(boolean wasAnimated) {
+        closeComplete(wasAnimated, wasAnimated);
+    }
+
+    private void closeComplete(boolean wasAnimated, boolean playCloseJelly) {
+        FolderJellyAnimator.HandoffState jellyHandoff =
+                playCloseJelly && mJellyAnimator != null
+                        ? mJellyAnimator.consumeHandoffState()
+                        : null;
+        if (jellyHandoff == null) {
+            resetJellyAnimator();
+        }
         BaseDragLayer parent = (BaseDragLayer) getParent();
         if (parent != null) {
             parent.removeView(this);
@@ -1057,6 +1111,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         setAlpha(1f);
         mActivityContext.getDragController().removeDropTarget(this);
         clearFocus();
+        boolean willDeleteFolder = getItemCount() <= 1
+                && !mIsDragInProgress && !mSuppressFolderDeletion && !isInAppDrawer();
         if (mFolderIcon != null) {
             mFolderIcon.setFolderOpen(false);
             mFolderIcon.setVisibility(View.VISIBLE);
@@ -1068,6 +1124,13 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                     mFolderIcon.animateDotScale(0f, 1f);
                 }
                 mFolderIcon.requestFocus();
+                if (playCloseJelly && !willDeleteFolder) {
+                    if (jellyHandoff != null) {
+                        mFolderIcon.continueCloseJelly(jellyHandoff);
+                    } else {
+                        mFolderIcon.playCloseJelly(mLastAnimationTravelX, mLastAnimationTravelY);
+                    }
+                }
             }
         }
 
