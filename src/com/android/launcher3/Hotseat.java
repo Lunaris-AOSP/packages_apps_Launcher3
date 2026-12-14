@@ -106,7 +106,7 @@ public class Hotseat extends CellLayout implements Insettable {
     public static final float QSB_CENTER_FACTOR = .325f;
     private static final int BUBBLE_BAR_ADJUSTMENT_ANIMATION_DURATION_MS = 250;
     private static final float BACKGROUND_ICON_PADDING_DP = 10f;
-    private static final float BACKGROUND_END_PADDING_DP = 14f;
+    static final float BACKGROUND_END_PADDING_DP = 14f;
 
     public static final String HOTSEAT_SHAPE_CAPSULE = "capsule";
     public static final String HOTSEAT_SHAPE_ROUNDED_SQUARE = "rounded_square";
@@ -282,7 +282,7 @@ public class Hotseat extends CellLayout implements Insettable {
                 if (mQsb instanceof HorizontalInsettableView) {
                     HorizontalInsettableView insettableQsb = (HorizontalInsettableView) mQsb;
                     final float insetFraction =
-                            (float) dp.getWorkspaceIconProfile().getIconSizePx() / dp.hotseatQsbWidth;
+                            (float) dp.getHotseatIconSizePx() / dp.hotseatQsbWidth;
                     // post this to the looper so that QSB has a chance to redraw itself, e.g.
                     // after device rotation
                     mQsb.post(() -> insettableQsb.setHorizontalInsets(insetFraction));
@@ -347,7 +347,7 @@ public class Hotseat extends CellLayout implements Insettable {
         if (mQsb instanceof HorizontalInsettableView horizontalInsettableQsb) {
             final float currentInsetFraction = horizontalInsettableQsb.getHorizontalInsets();
             final float targetInsetFraction = shouldAdjustQsb
-                    ? (float) dp.getWorkspaceIconProfile().getIconSizePx() / dp.hotseatQsbWidth : 0;
+                    ? (float) dp.getHotseatIconSizePx() / dp.hotseatQsbWidth : 0;
             ValueAnimator qsbAnimator =
                     ValueAnimator.ofFloat(currentInsetFraction, targetInsetFraction);
             qsbAnimator.addUpdateListener(animation -> {
@@ -402,7 +402,7 @@ public class Hotseat extends CellLayout implements Insettable {
             // The capsule must fit inside this view, even when an app transition puts the
             // hotseat in a hardware layer. clipChildren=false cannot expand that layer or the
             // compositor's blur region. Grow towards the workspace and keep the cells in place.
-            int iconSize = grid.getWorkspaceIconProfile().getIconSizePx();
+            int iconSize = grid.getHotseatIconSizePx();
             int backgroundPadding = Utilities.dpToPx(BACKGROUND_ICON_PADDING_DP);
             if (grid.isVerticalBarLayout()) {
                 int cellWidth = lp.width - padding.left - padding.right;
@@ -663,7 +663,7 @@ public class Hotseat extends CellLayout implements Insettable {
 
     private void updatePillBounds() {
         DeviceProfile dp = mActivity.getDeviceProfile();
-        int iconSize = dp.getWorkspaceIconProfile().getIconSizePx();
+        int iconSize = dp.getHotseatIconSizePx();
         float containerTx = mShortcutsAndWidgets.getTranslationX();
         float containerTy = mShortcutsAndWidgets.getTranslationY();
         int paddingX = Utilities.dpToPx(mHasVerticalHotseat

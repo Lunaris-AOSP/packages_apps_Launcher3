@@ -2085,6 +2085,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     }
 
     protected int getIconSizeForItem(ItemInfoWithIcon info) {
+        if (mDisplay == DISPLAY_WORKSPACE && !mLayoutHorizontal && info.isInHotseat()) {
+            return mDeviceProfile.getHotseatIconSizePx();
+        }
         return hasCustomWorkspaceIconSize(info)
                 ? Math.min(getMaxCustomIconSizePx(),
                         Math.max(1, Math.round(((WorkspaceItemInfo) info).iconSizeDp
@@ -2103,10 +2106,14 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     private void updateIconSize(int size) {
         if (mIconSize == size) return;
         mIconSize = size;
+        onIconSizeChanged(size);
         applyCompoundDrawables(getIconOrTransparentColor());
         requestLayout();
         invalidate();
         scheduleHighResIconUpdate(HIGH_RES_ICON_RESIZE_DELAY_MS);
+    }
+
+    protected void onIconSizeChanged(int iconSize) {
     }
 
     /** Absolute resize limit, independent of the global icon size and grid cell dimensions. */

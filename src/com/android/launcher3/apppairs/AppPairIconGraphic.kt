@@ -73,7 +73,7 @@ constructor(context: Context, attrs: AttributeSet? = null) :
 
     fun init(icon: AppPairIcon, container: Int) {
         parentIcon = icon
-        drawParams = AppPairIconDrawingParams(context, container)
+        drawParams = AppPairIconDrawingParams(context, container, icon.info.isInHotseat())
         drawable = composeDrawable(icon.info, drawParams)
 
         // Center the drawable area in the larger icon canvas
@@ -125,6 +125,10 @@ constructor(context: Context, attrs: AttributeSet? = null) :
             (parentIcon.paddingTop + drawParams.standardIconPadding + drawParams.outerPadding)
                 .toInt(),
         )
+    }
+
+    fun getIconSize(): Int {
+        return if (::drawParams.isInitialized) drawParams.iconSize else 0
     }
 
     /** Updates the icon drawable and redraws it */

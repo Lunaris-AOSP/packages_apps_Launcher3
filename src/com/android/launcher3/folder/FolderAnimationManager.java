@@ -298,7 +298,10 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         }
         int left = page * lp.width;
 
-        int extraRadius = (int) ((mDeviceProfile.folderIconSizePx / initialScale)
+        int folderIconSizePx = mFolderIcon.isInHotseat()
+                ? mDeviceProfile.getHotseatFolderIconSizePx()
+                : mDeviceProfile.folderIconSizePx;
+        int extraRadius = (int) ((folderIconSizePx / initialScale)
                 * EXTRA_FOLDER_REVEAL_RADIUS_PERCENTAGE);
         Rect contentStart = new Rect(
                 (int) (left + (startRect.left / initialScale)) - extraRadius,
