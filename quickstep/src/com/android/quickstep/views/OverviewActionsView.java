@@ -216,6 +216,17 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     private static final PathInterpolator LOCK_PILL_INTERP =
             new PathInterpolator(0.2f, 0f, 0f, 1f);
 
+    public static int getLayoutRes(Context context) {
+        switch (LauncherPrefs.RECENTS_OVERVIEW_STYLE.get(context)) {
+            case "legacy":
+                return R.layout.overview_actions_container_legacy;
+            case "centered":
+                return R.layout.overview_actions_container_centered;
+            default:
+                return R.layout.overview_actions_container;
+        }
+    }
+
     public OverviewActionsView(Context context) {
         this(context, null);
     }
@@ -227,7 +238,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     public OverviewActionsView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr, 0);
         mPrefs = LauncherPrefs.getPrefs(context);
-        mIsNewStyle = LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(context);
+        mIsNewStyle = "new".equals(LauncherPrefs.RECENTS_OVERVIEW_STYLE.get(context));
         mScreenshot = LauncherPrefs.RECENTS_SCREENSHOT.get(context);
         mClearAll = LauncherPrefs.RECENTS_CLEAR_ALL.get(context);
         mLens = LauncherPrefs.RECENTS_LENS.get(context);
