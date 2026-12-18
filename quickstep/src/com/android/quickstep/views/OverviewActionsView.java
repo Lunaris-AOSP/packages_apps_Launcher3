@@ -180,6 +180,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
     private boolean mIsNewStyle;
+    private boolean mHasIconButtons;
     private ImageButton mSplitButton;
     /**
      * The "save app pair" button. Currently this is the only button that is not contained in
@@ -257,6 +258,10 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
                 return R.layout.overview_actions_container_legacy;
             case "centered":
                 return R.layout.overview_actions_container_centered;
+            case "icons_pill":
+                return R.layout.overview_actions_container_icons_pill;
+            case "icons_round":
+                return R.layout.overview_actions_container_icons_round;
             default:
                 return R.layout.overview_actions_container;
         }
@@ -273,7 +278,10 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     public OverviewActionsView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr, 0);
         mPrefs = LauncherPrefs.getPrefs(context);
-        mIsNewStyle = "new".equals(LauncherPrefs.RECENTS_OVERVIEW_STYLE.get(context));
+        String overviewStyle = LauncherPrefs.RECENTS_OVERVIEW_STYLE.get(context);
+        mIsNewStyle = "new".equals(overviewStyle);
+        mHasIconButtons = mIsNewStyle || "icons_pill".equals(overviewStyle)
+                || "icons_round".equals(overviewStyle);
         mScreenshot = LauncherPrefs.RECENTS_SCREENSHOT.get(context);
         mClearAll = LauncherPrefs.RECENTS_CLEAR_ALL.get(context);
         mLens = LauncherPrefs.RECENTS_LENS.get(context);
@@ -449,7 +457,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // These will take up the same space on the screen and alternate visibility as needed.
         // Currently, the only grouped task action is "save app pairs".
         mActionButtons = findViewById(R.id.action_buttons);
-        if (mIsNewStyle) {
+        if (mHasIconButtons) {
             mSaveAppPairButton = findViewById(R.id.action_save_app_pair);
             mMultiValueAlphas[ACTIONS_ALPHAS] = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
             mMultiValueAlphas[GROUP_ACTIONS_ALPHAS] =
@@ -536,12 +544,12 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // an ImageButton in go launcher (does not share a common class with Button). Take care when
         // casting this.
         View screenshotButton = findViewById(R.id.action_screenshot);
-        View screenshotButtonSpace = mIsNewStyle ? findViewById(R.id.action_screenshot_space) : null;
+        View screenshotButtonSpace = mHasIconButtons ? findViewById(R.id.action_screenshot_space) : null;
         screenshotButton.setOnClickListener(this);
         screenshotButton.setVisibility(mScreenshot ? VISIBLE : GONE);
         if (screenshotButtonSpace != null) screenshotButtonSpace.setVisibility(mScreenshot ? VISIBLE : GONE);
 
-        if (mIsNewStyle) {
+        if (mHasIconButtons) {
             mSplitButton = findViewById(R.id.action_split);
             mSplitButton.setOnClickListener(this);
             mSaveAppPairButton.setOnClickListener(this);
@@ -552,18 +560,18 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
 
         View clearallButton = findViewById(R.id.action_clear_all);
-        View clearallButtonSpace = mIsNewStyle ? findViewById(R.id.clear_all_container) : null;
+        View clearallButtonSpace = mHasIconButtons ? findViewById(R.id.clear_all_container) : null;
         clearallButton.setOnClickListener(this);
         clearallButton.setVisibility(mClearAll ? VISIBLE : GONE);
         if (clearallButtonSpace != null) clearallButtonSpace.setVisibility(mClearAll ? VISIBLE : GONE);
 
         View lensButton = findViewById(R.id.action_lens);
-        View lensButtonSpace = mIsNewStyle ? findViewById(R.id.action_lens_space) : null;
+        View lensButtonSpace = mHasIconButtons ? findViewById(R.id.action_lens_space) : null;
         lensButton.setOnClickListener(this);
         lensButton.setVisibility(mLens && Utilities.isGSAEnabled(getContext()) ? VISIBLE : GONE);
         if (lensButtonSpace != null) lensButtonSpace.setVisibility(mLens && Utilities.isGSAEnabled(getContext()) ? VISIBLE : GONE);
 
-        if (mIsNewStyle) {
+        if (mHasIconButtons) {
             updateSecondActionsRowVisibility();
         }
     }
@@ -802,7 +810,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
      * @param enable Whether to enable the hidden flag: True will cause view to be hidden.
      */
     void updateSplitButtonHiddenFlags(@SplitButtonHiddenFlags int flag, boolean enable) {
-        View splitButton = mIsNewStyle ? mSplitButton : mSplitButtonLegacy;
+        View splitButton = mHasIconButtons ? mSplitButton : mSplitButtonLegacy;
         if (splitButton == null) return;
         if (enable) {
             mSplitButtonHiddenFlags |= flag;
@@ -812,13 +820,13 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         int desiredVisibility = mSplitButtonHiddenFlags == 0 ? VISIBLE : GONE;
         if (splitButton.getVisibility() != desiredVisibility) {
             splitButton.setVisibility(desiredVisibility);
-            if (mIsNewStyle) {
+            if (mHasIconButtons) {
                 View splitButtonSpace = findViewById(R.id.action_split_space);
                 if (splitButtonSpace != null) splitButtonSpace.setVisibility(desiredVisibility);
             }
             mActionButtons.requestLayout();
 
-            if (mIsNewStyle) {
+            if (mHasIconButtons) {
                 updateSecondActionsRowVisibility();
             }
         }
@@ -849,7 +857,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
      */
     public boolean areActionsButtonsVisible() {
         return mActionButtons.getVisibility() == View.VISIBLE
-                || (mIsNewStyle ? mSaveAppPairButton : mSaveAppPairButtonLegacy).getVisibility() == View.VISIBLE;
+                || (mHasIconButtons ? mSaveAppPairButton : mSaveAppPairButtonLegacy).getVisibility() == View.VISIBLE;
     }
 
     /**
@@ -863,7 +871,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     /** Updates vertical margins for different navigation mode or configuration changes. */
     public void updateVerticalMargin(NavigationMode mode) {
         updateActionBarPosition(mActionButtons);
-        updateActionBarPosition(mIsNewStyle ? mSaveAppPairButton : mSaveAppPairButtonLegacy);
+        updateActionBarPosition(mHasIconButtons ? mSaveAppPairButton : mSaveAppPairButtonLegacy);
     }
 
     /** Positions actions buttons according to device settings and insets. */
@@ -913,7 +921,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
         requestLayout();
 
-        if (mIsNewStyle) {
+        if (mHasIconButtons) {
             int splitIconRes = dp.isLeftRightSplit
                     ? R.drawable.ic_split_horizontal
                     : R.drawable.ic_split_vertical;
