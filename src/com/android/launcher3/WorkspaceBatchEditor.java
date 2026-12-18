@@ -17,10 +17,13 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.PathInterpolator;
+import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.celllayout.FreeformPlacement;
 import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.graphics.DragPreviewProvider;
 import com.android.launcher3.graphics.WorkspaceSelectionBadge;
@@ -48,6 +51,9 @@ import java.util.function.Predicate;
 public final class WorkspaceBatchEditor {
     private static final int TOOLBAR_ENTER_DURATION = 367;
     private static final int TOOLBAR_ENTER_OFFSET_DP = 64;
+    private static final int MIN_SIZE_PERCENT = 50;
+    private static final int MAX_SIZE_PERCENT = 250;
+    private static final int PANEL_FADE_DURATION = 150;
 
     private final Launcher mLauncher;
     private final Workspace<?> mWorkspace;
@@ -62,6 +68,13 @@ public final class WorkspaceBatchEditor {
     private View mMove;
     private View mFolders;
     private View mRemove;
+    private View mActions;
+    private View mFreeformPanel;
+    private Switch mFreeformSwitch;
+    private SeekBar mFreeformSize;
+    private TextView mFreeformSizeLabel;
+    private View mFreeformReset;
+    private final Map<BubbleTextView, SizeStart> mSizeStarts = new LinkedHashMap<>();
     private WorkspaceFolderActions mFolderActions;
     private boolean mActive;
     private boolean mDragging;
@@ -146,6 +159,7 @@ public final class WorkspaceBatchEditor {
         mFolders = mToolbar.findViewById(R.id.batch_edit_folders);
         mRemove = mToolbar.findViewById(R.id.batch_edit_remove);
         mRemove.setOnClickListener(v -> removeSelected());
+        setupFreeformPanel();
         mStrip = mToolbar.findViewById(R.id.batch_edit_page_preview);
         mStrip.bind(this);
         mLauncher.getDragController().addDropTarget(mStrip);
@@ -167,6 +181,199 @@ public final class WorkspaceBatchEditor {
         refreshIcons();
     }
 
+    private void setupFreeformPanel() {
+        mActions = mToolbar.findViewById(R.id.batch_edit_actions);
+        mFreeformPanel = mToolbar.findViewById(R.id.batch_edit_freeform_panel);
+        mFreeformSwitch = mToolbar.findViewById(R.id.batch_edit_freeform_switch);
+        mFreeformSize = mToolbar.findViewById(R.id.batch_edit_freeform_size);
+        mFreeformSizeLabel = mToolbar.findViewById(R.id.batch_edit_freeform_size_label);
+        mFreeformReset = mToolbar.findViewById(R.id.batch_edit_freeform_reset);
+        mToolbar.findViewById(R.id.batch_edit_freeform)
+                .setOnClickListener(v -> showFreeformPanel(true));
+        mToolbar.findViewById(R.id.batch_edit_freeform_back)
+                .setOnClickListener(v -> showFreeformPanel(false));
+        mFreeformReset.setOnClickListener(v -> resetFreeform());
+        mFreeformSwitch.setChecked(isFreeformEnabled());
+        mFreeformSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (checked == isFreeformEnabled()) return;
+            if (mDragging || isLocked()) {
+                button.setChecked(!checked);
+                return;
+            }
+            LauncherPrefs.get(mLauncher).put(LauncherPrefs.FREEFORM_LAYOUT, checked);
+        });
+        mFreeformSize.setMax(MAX_SIZE_PERCENT - MIN_SIZE_PERCENT);
+        mFreeformSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                updateSizeLabel();
+                if (!fromUser) return;
+                boolean standalone = mSizeStarts.isEmpty();
+                if (standalone) beginFreeformResize();
+                resizeSelected((progress + MIN_SIZE_PERCENT) / 100f);
+                if (standalone) commitFreeformResize();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+                beginFreeformResize();
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                commitFreeformResize();
+            }
+        });
+    }
+
+    private void showFreeformPanel(boolean show) {
+        if (mDragging) return;
+        View incoming = show ? mFreeformPanel : mActions;
+        View outgoing = show ? mActions : mFreeformPanel;
+        outgoing.animate().cancel();
+        outgoing.setVisibility(View.INVISIBLE);
+        incoming.setAlpha(0f);
+        incoming.setVisibility(View.VISIBLE);
+        incoming.animate().alpha(1f).setDuration(PANEL_FADE_DURATION).start();
+        updateToolbar();
+    }
+
+    private boolean isLocked() {
+        return mLauncher.isWorkspaceLocked() || LauncherPrefs.WORKSPACE_LOCK.get(mLauncher);
+    }
+
+    private boolean isFreeformEnabled() {
+        return LauncherPrefs.FREEFORM_LAYOUT.get(mLauncher);
+    }
+
+    void onFreeformChanged() {
+        if (!mActive) return;
+        mSizeStarts.clear();
+        refreshIcons();
+    }
+
+    private void beginFreeformResize() {
+        mSizeStarts.clear();
+        if (mDragging || isLocked()) return;
+        for (BubbleTextView icon : mSelected) {
+            CellLayout layout = parentLayout(icon);
+            if (!isSelectable(icon) || icon.isMultiSpan()
+                    || !mWorkspace.isFreeformLayout(layout)) continue;
+            ShortcutAndWidgetContainer container = layout.getShortcutsAndWidgets();
+            float[] center = new float[2];
+            container.getVisualCenter(icon, center);
+            mSizeStarts.put(icon, new SizeStart(
+                    container.getOrCreatePlacement(icon), center, icon.getIconSize()));
+        }
+    }
+
+    private void resizeSelected(float scale) {
+        mSizeStarts.forEach((icon, start) -> {
+            CellLayout layout = parentLayout(icon);
+            if (layout == null) return;
+            layout.getShortcutsAndWidgets().scaleFreeform(icon, start.placement, scale,
+                    start.iconSize, start.center[0], start.center[1]);
+        });
+    }
+
+    private void commitFreeformResize() {
+        ArrayList<ItemInfo> items = new ArrayList<>(mSizeStarts.size());
+        for (BubbleTextView icon : mSizeStarts.keySet()) {
+            if (isSelectable(icon)) items.add((ItemInfo) icon.getTag());
+        }
+        mSizeStarts.clear();
+        mLauncher.getModelWriter().updateFreeformInDatabase(items);
+        updateToolbar();
+    }
+
+    private void resetFreeform() {
+        if (mDragging || isLocked()) return;
+        Map<CellLayout, List<View>> views = new LinkedHashMap<>();
+        if (mSelected.isEmpty()) {
+            CellLayout layout = (CellLayout) mWorkspace.getPageAt(mWorkspace.getNextPage());
+            if (layout == null) return;
+            ViewGroup children = layout.getShortcutsAndWidgets();
+            for (int i = 0; i < children.getChildCount(); i++) {
+                addFreeformView(views, children.getChildAt(i));
+            }
+        } else {
+            mSelected.forEach(icon -> addFreeformView(views, icon));
+        }
+        ArrayList<ItemInfo> items = new ArrayList<>();
+        views.forEach((layout, children) -> {
+            layout.animateFreeformChange(() -> children.forEach(child ->
+                    layout.getShortcutsAndWidgets().setFreeformPlacement(child, null)));
+            children.forEach(child -> items.add((ItemInfo) child.getTag()));
+        });
+        mLauncher.getModelWriter().updateFreeformInDatabase(items);
+        updateToolbar();
+    }
+
+    private static void addFreeformView(Map<CellLayout, List<View>> views, View view) {
+        CellLayout layout = parentLayout(view);
+        if (layout != null && view.getTag() instanceof ItemInfo info && info.freeform != null) {
+            views.computeIfAbsent(layout, key -> new ArrayList<>()).add(view);
+        }
+    }
+
+    private ArrayList<BubbleTextView> getDraggedFromOtherPages(CellLayout target) {
+        ArrayList<BubbleTextView> moved = new ArrayList<>();
+        for (BubbleTextView icon : mDragged) {
+            if (parentLayout(icon) == target) {
+                target.markCellsAsOccupiedForView(icon);
+            } else {
+                moved.add(icon);
+            }
+        }
+        return moved;
+    }
+
+    private boolean canDropFreeform(CellLayout target) {
+        if (isLocked()) return false;
+        ArrayList<BubbleTextView> moved = getDraggedFromOtherPages(target);
+        if (moved.isEmpty() || plan(target, moved, 0, 0) != null) return true;
+        showNoSpace();
+        return false;
+    }
+
+    private void dropFreeform(CellLayout target, DropTarget.DragObject drag) {
+        ArrayList<BubbleTextView> icons = new ArrayList<>(mDragged);
+        ShortcutAndWidgetContainer container = target.getShortcutsAndWidgets();
+        float[] drop = new float[2];
+        mWorkspace.getFreeformDropPoint(drag, target, drop);
+        float[][] centers = new float[icons.size()][2];
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        for (int i = 0; i < icons.size(); i++) {
+            BubbleTextView icon = icons.get(i);
+            parentLayout(icon).getShortcutsAndWidgets().getVisualCenter(icon, centers[i]);
+            float half = icon.getIconSize() / 2f;
+            minX = Math.min(minX, centers[i][0] - half);
+            minY = Math.min(minY, centers[i][1] - half);
+            maxX = Math.max(maxX, centers[i][0] + half);
+            maxY = Math.max(maxY, centers[i][1] + half);
+        }
+        float dx = Utilities.boundToRange(drop[0] - centers[0][0],
+                -minX, Math.max(-minX, container.getGridWidth() - maxX));
+        float dy = Utilities.boundToRange(drop[1] - centers[0][1],
+                -minY, Math.max(-minY, container.getGridHeight() - maxY));
+
+        ArrayList<BubbleTextView> moved = getDraggedFromOtherPages(target);
+        if (!moved.isEmpty() && !move(target, moved, 0, 0, true)) return;
+        ArrayList<ItemInfo> items = new ArrayList<>(icons.size());
+        for (int i = 0; i < icons.size(); i++) {
+            BubbleTextView icon = icons.get(i);
+            ItemInfo info = (ItemInfo) icon.getTag();
+            container.placeFreeform(icon, container.getOrCreatePlacement(icon),
+                    centers[i][0] + dx, centers[i][1] + dy);
+            target.animateFreeformFrom(icon, drop[0], drop[1], icon.getIconSize());
+            items.add(info);
+        }
+        mLauncher.getModelWriter().updateFreeformInDatabase(items);
+    }
+
     public void finish() {
         finish(true);
     }
@@ -178,6 +385,7 @@ public final class WorkspaceBatchEditor {
     public void close() {
         if (!mActive || mClosing) return;
         mClosing = true;
+        commitFreeformResize();
         if (mFolderActions != null) mFolderActions.close();
         if (mDragging) mLauncher.getDragController().cancelDrag();
         restoreDraggedViews();
@@ -196,6 +404,12 @@ public final class WorkspaceBatchEditor {
         mToolbar = null;
         mPanel = null;
         mStrip = null;
+        mActions = null;
+        mFreeformPanel = null;
+        mFreeformSwitch = null;
+        mFreeformSize = null;
+        mFreeformSizeLabel = null;
+        mFreeformReset = null;
         mCount = null;
         mMove = null;
         mFolders = null;
@@ -235,9 +449,7 @@ public final class WorkspaceBatchEditor {
     public boolean interceptTouch(CellLayout layout, MotionEvent event) {
         if (!mActive) return false;
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            int[] cell = new int[2];
-            layout.pointToCellExact((int) event.getX(), (int) event.getY(), cell);
-            View child = layout.getChildAt(cell[0], cell[1]);
+            View child = layout.getChildAtPoint(event.getX(), event.getY());
             mBlockTouch = child != null && !isSelectable(child);
         }
         return mBlockTouch;
@@ -437,6 +649,10 @@ public final class WorkspaceBatchEditor {
     }
 
     public void visualizeDrop(CellLayout target, float x, float y, DropTarget.DragObject drag) {
+        if (mWorkspace.isFreeformLayout(target)) {
+            target.clearDragOutlines();
+            return;
+        }
         int[] cell = new int[2];
         target.pointToCellExact((int) x, (int) y, cell);
         int[][] positions = plan(target, mDragged, cell[0], cell[1]);
@@ -451,6 +667,7 @@ public final class WorkspaceBatchEditor {
 
     public boolean canDrop(CellLayout target, float x, float y) {
         if (target == null || mWorkspace.indexOfChild(target) < 0) return false;
+        if (mWorkspace.isFreeformLayout(target)) return canDropFreeform(target);
         int[] cell = new int[2];
         target.pointToCellExact((int) x, (int) y, cell);
         if (plan(target, mDragged, cell[0], cell[1]) != null) return true;
@@ -460,6 +677,10 @@ public final class WorkspaceBatchEditor {
 
     public void drop(CellLayout target, float x, float y, DropTarget.DragObject drag) {
         drag.deferDragViewCleanupPostAnimation = false;
+        if (mWorkspace.isFreeformLayout(target)) {
+            dropFreeform(target, drag);
+            return;
+        }
         int[] cell = new int[2];
         target.pointToCellExact((int) x, (int) y, cell);
         move(target, new ArrayList<>(mDragged), cell[0], cell[1], true);
@@ -519,7 +740,38 @@ public final class WorkspaceBatchEditor {
         mMove.setEnabled(count > 0 && !mDragging);
         mFolders.setEnabled(!mDragging);
         mRemove.setEnabled(count > 0 && !mDragging);
+        updateFreeformPanel();
         mStrip.refresh();
+    }
+
+    private void updateFreeformPanel() {
+        boolean enabled = isFreeformEnabled();
+        if (mFreeformSwitch.isChecked() != enabled) mFreeformSwitch.setChecked(enabled);
+        BubbleTextView resizable = null;
+        for (BubbleTextView icon : mSelected) {
+            if (!icon.isMultiSpan()) {
+                resizable = icon;
+                break;
+            }
+        }
+        boolean canEdit = enabled && !mDragging;
+        mFreeformSize.setEnabled(canEdit && resizable != null);
+        mFreeformReset.setEnabled(canEdit);
+        if (mSizeStarts.isEmpty()) {
+            float scale = enabled && resizable != null
+                    && ((ItemInfo) resizable.getTag()).freeform != null
+                    ? ((ItemInfo) resizable.getTag()).freeform.getScale() : 1f;
+            mFreeformSize.setProgress(Math.round(scale * 100) - MIN_SIZE_PERCENT);
+        }
+        updateSizeLabel();
+    }
+
+    private void updateSizeLabel() {
+        if (mFreeformSizeLabel == null) return;
+        String size = mLauncher.getString(R.string.freeform_size_percent,
+                mFreeformSize.getProgress() + MIN_SIZE_PERCENT);
+        mFreeformSizeLabel.setText(size);
+        mFreeformSize.setStateDescription(size);
     }
 
     private void showNoSpace() {
@@ -533,6 +785,18 @@ public final class WorkspaceBatchEditor {
 
     private int dp(int value) {
         return Math.round(value * mLauncher.getResources().getDisplayMetrics().density);
+    }
+
+    private static final class SizeStart {
+        final FreeformPlacement placement;
+        final float[] center;
+        final float iconSize;
+
+        SizeStart(FreeformPlacement placement, float[] center, float iconSize) {
+            this.placement = placement;
+            this.center = center;
+            this.iconSize = iconSize;
+        }
     }
 
     private static final class NonSelectableState {

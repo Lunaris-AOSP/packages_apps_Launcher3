@@ -368,6 +368,9 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
             info.spanY --;
         }
 
+        if (info.freeform != null) {
+            info.freeform = info.freeform.withSize(0f, 0f);
+        }
         layout.markCellsAsOccupiedForView(host);
         WidgetSizeHandler.updateSizeRanges((AppWidgetHostView) host, info.spanX, info.spanY);
         host.requestLayout();

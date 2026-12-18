@@ -1487,6 +1487,14 @@ public class Launcher extends StatefulActivity<LauncherState>
             anim.addListener(forEndCallback(() ->
                     view.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)));
             bindInflatedItems(Collections.singletonList(Pair.create(info, view)), anim);
+            if (args.freeform != null && layout.isFreeformEnabled()
+                    && view.getParent() == layout.getShortcutsAndWidgets()) {
+                ShortcutAndWidgetContainer parent = layout.getShortcutsAndWidgets();
+                parent.placeFreeform(view, args.freeform,
+                        args.freeform.getCenterX() * parent.getGridWidth(),
+                        args.freeform.getCenterY() * parent.getGridHeight());
+                getModelWriter().updateFreeformInDatabase(Collections.singletonList(info));
+            }
         } else {
             // Adding a shortcut to a Folder.
             FolderIcon folderIcon = findFolderIcon(container);
@@ -1562,6 +1570,7 @@ public class Launcher extends StatefulActivity<LauncherState>
         launcherInfo.user = appWidgetInfo.getProfile();
         launcherInfo.rank = targetStack == null ? itemInfo.rank
                 : targetStack.getStackInfo().getWidgets().size();
+        launcherInfo.freeform = targetStack == null ? itemInfo.freeform : null;
         CellPos presenterPos = getCellPosMapper().mapModelToPresenter(itemInfo);
         if (showPendingWidget) {
             launcherInfo.restoreStatus = LauncherAppWidgetInfo.FLAG_UI_NOT_READY;

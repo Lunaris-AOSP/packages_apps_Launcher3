@@ -43,6 +43,7 @@ import android.widget.FrameLayout
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.Reorderable
+import com.android.launcher3.ShortcutAndWidgetContainer
 import com.android.launcher3.dragndrop.DraggableView
 import com.android.launcher3.folder.FolderJellyAnimator
 import com.android.launcher3.model.data.ItemInfo
@@ -236,6 +237,7 @@ class WidgetStackView @JvmOverloads constructor(
         prepareChildView(view)
         if (view is LauncherAppWidgetHostView) {
             view.updateSizeRanges(info.spanX, info.spanY)
+            invalidateReportedSize()
         }
         visibility = VISIBLE
         snapToPage(if (replacing) currentPage else index, !replacing)
@@ -510,7 +512,12 @@ class WidgetStackView @JvmOverloads constructor(
         stackInfo?.addListener(this)
     }
 
+    private fun invalidateReportedSize() {
+        (parent as? ShortcutAndWidgetContainer)?.invalidateReportedWidgetSize(this)
+    }
+
     fun updateWidgetSizes() {
+        invalidateReportedSize()
         childViews.forEach { child ->
             val info = child.tag as? LauncherAppWidgetInfo ?: return@forEach
             if (child is LauncherAppWidgetHostView) {

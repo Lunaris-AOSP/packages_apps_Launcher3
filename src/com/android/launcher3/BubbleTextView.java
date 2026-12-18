@@ -1076,6 +1076,15 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             // Allow touching within padding on taskbar, given icon sizes are smaller.
             return false;
         }
+        if (getLayoutParams() instanceof CellLayoutLayoutParams lp && lp.isFreeform) {
+            Rect touchBounds = new Rect();
+            getIconBounds(touchBounds);
+            float density = getResources().getDisplayMetrics().density;
+            int slop = Math.round(Math.max(8 * density, (48 * density - mIconSize) / 2f));
+            touchBounds.inset(-slop, -slop);
+            touchBounds.bottom = Math.max(touchBounds.bottom, getHeight() - getPaddingBottom());
+            return !touchBounds.contains((int) x, (int) y);
+        }
         return y < getPaddingTop()
                 || x < getPaddingLeft()
                 || y > getHeight() - getPaddingBottom()
@@ -2081,7 +2090,20 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         return mDisplay == DISPLAY_WORKSPACE && !mLayoutHorizontal && !isMultiSpan()
                 && info instanceof WorkspaceItemInfo workspaceItem
                 && workspaceItem.container == LauncherSettings.Favorites.CONTAINER_DESKTOP
-                && workspaceItem.iconSizeDp > 0;
+                && (workspaceItem.iconSizeDp > 0 || getFreeformScale() != 1f);
+    }
+
+    private float getFreeformScale() {
+        return getLayoutParams() instanceof CellLayoutLayoutParams lp && lp.isFreeform
+                && getTag() instanceof ItemInfo info && info.freeform != null
+                ? info.freeform.getScale() : 1f;
+    }
+
+    private int getCustomIconSize(WorkspaceItemInfo info) {
+        float base = info.iconSizeDp > 0
+                ? info.iconSizeDp * getResources().getDisplayMetrics().density : mDefaultIconSize;
+        return Math.min(getMaxCustomIconSizePx(),
+                Math.max(1, Math.round(base * getFreeformScale())));
     }
 
     protected int getIconSizeForItem(ItemInfoWithIcon info) {
@@ -2089,9 +2111,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             return mDeviceProfile.getHotseatIconSizePx();
         }
         return hasCustomWorkspaceIconSize(info)
-                ? Math.min(getMaxCustomIconSizePx(),
-                        Math.max(1, Math.round(((WorkspaceItemInfo) info).iconSizeDp
-                                * getResources().getDisplayMetrics().density)))
+                ? getCustomIconSize((WorkspaceItemInfo) info)
                 : mDefaultIconSize;
     }
 
