@@ -13,7 +13,6 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -23,7 +22,6 @@ import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.CompoundButton;
 import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -60,10 +58,19 @@ public final class WorkspaceBatchEditor {
     private static final int TOOLBAR_ENTER_OFFSET_DP = 64;
     private static final int MIN_SIZE_PERCENT = 50;
     private static final int MAX_SIZE_PERCENT = 250;
-    private static final int PANEL_FADE_DURATION = 150;
+    private static final int TOOLBAR_EXIT_DURATION = 150;
+    private static final int TOOLBAR_EXIT_OFFSET_DP = 32;
+    private static final int PANEL_ENTER_DURATION = 250;
+    private static final int PANEL_EXIT_DURATION = 90;
+    private static final int PANEL_SLIDE_DP = 24;
+    private static final int CONTROLS_FADE_DURATION = 150;
     private static final int FULLSCREEN_DURATION = 300;
     private static final Interpolator FULLSCREEN_INTERPOLATOR =
             new PathInterpolator(0.2f, 0f, 0f, 1f);
+    private static final Interpolator ENTER_INTERPOLATOR =
+            new PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
+    private static final Interpolator EXIT_INTERPOLATOR =
+            new PathInterpolator(0.3f, 0f, 0.8f, 0.15f);
     private static final int EDGE_ZONE_DP = 24;
     private static final int EDGE_SNAP_DELAY = 600;
     private static final int EDGE_SNAP_REPEAT_DELAY = 1000;
@@ -84,8 +91,8 @@ public final class WorkspaceBatchEditor {
     private View mActions;
     private View mFreeformPanel;
     private View mFullscreenBar;
-    private Switch mFullscreenFreeformSwitch;
-    private Switch mFreeformSwitch;
+    private CompoundButton mFullscreenFreeformSwitch;
+    private CompoundButton mFreeformSwitch;
     private SeekBar mFreeformSize;
     private TextView mFreeformSizeLabel;
     private View mFreeformReset;
@@ -97,6 +104,7 @@ public final class WorkspaceBatchEditor {
     private boolean mBlockTouch;
     private boolean mDraggingItem;
     private boolean mFullscreen;
+    private boolean mFreeformPanelShown;
     private Animator mFullscreenAnimator;
     private View mHeldItem;
     private float mHeldX;
@@ -163,7 +171,7 @@ public final class WorkspaceBatchEditor {
         if (state == LauncherState.EDIT_MODE) {
             if (!mActive) enter();
         } else {
-            close();
+            close(mLauncher.hasBeenResumed());
         }
     }
 
@@ -172,10 +180,6 @@ public final class WorkspaceBatchEditor {
         mPendingCleanup = false;
         ensureToolbar();
         mPanel = mToolbar.findViewById(R.id.batch_edit_panel);
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Themes.getAttrColor(mLauncher, R.attr.popupColorPrimary));
-        background.setCornerRadius(dp(24));
-        mPanel.setBackground(background);
         BaseDragLayer.LayoutParams lp = new BaseDragLayer.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.BOTTOM;
@@ -211,7 +215,34 @@ public final class WorkspaceBatchEditor {
         mToolbar.setAlpha(0f);
         mToolbar.setTranslationY(dp(TOOLBAR_ENTER_OFFSET_DP));
         mToolbar.animate().alpha(1f).translationY(0f).setDuration(TOOLBAR_ENTER_DURATION)
-                .setInterpolator(new PathInterpolator(0f, 0f, 0.33f, 1f)).start();
+                .setInterpolator(ENTER_INTERPOLATOR).withLayer().start();
+    }
+
+    private void removeToolbar(boolean animated) {
+        View toolbar = mToolbar;
+        ViewGroup dragLayer = mLauncher.getDragLayer();
+        toolbar.animate().cancel();
+        if (!animated || !toolbar.isAttachedToWindow()) {
+            dragLayer.removeView(toolbar);
+            return;
+        }
+        dragLayer.getOverlay().add(toolbar);
+        toolbar.animate().alpha(0f).translationY(dp(TOOLBAR_EXIT_OFFSET_DP))
+                .setDuration(TOOLBAR_EXIT_DURATION).setInterpolator(EXIT_INTERPOLATOR)
+                .withLayer()
+                .withEndAction(() -> dragLayer.getOverlay().remove(toolbar)).start();
+    }
+
+    private void setControlsVisible(boolean visible) {
+        View controls = mFullscreen ? mFullscreenBar : mPanel;
+        controls.animate().cancel();
+        if (visible) {
+            controls.setVisibility(View.VISIBLE);
+            controls.animate().alpha(1f).setDuration(CONTROLS_FADE_DURATION).start();
+        } else {
+            controls.animate().alpha(0f).setDuration(CONTROLS_FADE_DURATION)
+                    .withEndAction(() -> controls.setVisibility(View.INVISIBLE)).start();
+        }
     }
 
     private void setupFreeformPanel() {
@@ -263,10 +294,6 @@ public final class WorkspaceBatchEditor {
 
     private void setupFullscreenBar() {
         mFullscreenBar = mToolbar.findViewById(R.id.batch_edit_fullscreen_bar);
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Themes.getAttrColor(mLauncher, R.attr.popupColorPrimary));
-        background.setCornerRadius(dp(28));
-        mFullscreenBar.setBackground(background);
         mFullscreenFreeformSwitch =
                 mToolbar.findViewById(R.id.batch_edit_fullscreen_freeform_switch);
         mFullscreenFreeformSwitch.setChecked(isFreeformEnabled());
@@ -334,14 +361,22 @@ public final class WorkspaceBatchEditor {
     }
 
     private void showFreeformPanel(boolean show) {
-        if (mDragging) return;
+        if (mDragging || mFreeformPanelShown == show) return;
+        mFreeformPanelShown = show;
         View incoming = show ? mFreeformPanel : mActions;
         View outgoing = show ? mActions : mFreeformPanel;
+        boolean rtl = mPanel.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        float slide = show == rtl ? -dp(PANEL_SLIDE_DP) : dp(PANEL_SLIDE_DP);
         outgoing.animate().cancel();
-        outgoing.setVisibility(View.INVISIBLE);
+        incoming.animate().cancel();
+        outgoing.animate().alpha(0f).translationX(-slide).setStartDelay(0)
+                .setDuration(PANEL_EXIT_DURATION).setInterpolator(EXIT_INTERPOLATOR)
+                .withEndAction(() -> outgoing.setVisibility(View.INVISIBLE)).start();
         incoming.setAlpha(0f);
+        incoming.setTranslationX(slide);
         incoming.setVisibility(View.VISIBLE);
-        incoming.animate().alpha(1f).setDuration(PANEL_FADE_DURATION).start();
+        incoming.animate().alpha(1f).translationX(0f).setStartDelay(PANEL_EXIT_DURATION)
+                .setDuration(PANEL_ENTER_DURATION).setInterpolator(ENTER_INTERPOLATOR).start();
         updateToolbar();
     }
 
@@ -493,6 +528,10 @@ public final class WorkspaceBatchEditor {
     }
 
     public void close() {
+        close(false);
+    }
+
+    private void close(boolean animated) {
         if (!mActive || mClosing) return;
         mClosing = true;
         cancelHold();
@@ -514,8 +553,7 @@ public final class WorkspaceBatchEditor {
         mLastSpans = mLastPositions = null;
         mLauncher.getDragController().removeDropTarget(mStrip);
         mStrip.unbind();
-        mToolbar.animate().cancel();
-        mLauncher.getDragLayer().removeView(mToolbar);
+        removeToolbar(animated);
         mToolbar = null;
         mPanel = null;
         mStrip = null;
@@ -531,7 +569,7 @@ public final class WorkspaceBatchEditor {
         mMove = null;
         mFolders = null;
         mRemove = null;
-        mActive = mDragging = mDraggingItem = mFullscreen = false;
+        mActive = mDragging = mDraggingItem = mFullscreen = mFreeformPanelShown = false;
         mClosing = false;
         mPendingCleanup = true;
     }
@@ -723,7 +761,7 @@ public final class WorkspaceBatchEditor {
             if (parent != null) parent.markCellsAsUnoccupiedForView(icon);
             icon.setVisibility(View.INVISIBLE);
         }
-        (mFullscreen ? mFullscreenBar : mPanel).setVisibility(View.INVISIBLE);
+        setControlsVisible(false);
         updateToolbar();
     }
 
@@ -734,7 +772,7 @@ public final class WorkspaceBatchEditor {
         mDragged.clear();
         mDragging = mDraggingItem = false;
         if (mActive && !mClosing) {
-            (mFullscreen ? mFullscreenBar : mPanel).setVisibility(View.VISIBLE);
+            setControlsVisible(true);
             refreshIcons();
         }
     }
