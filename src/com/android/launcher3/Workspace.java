@@ -2188,6 +2188,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     scale * iconScale,
                     scale,
                     dragOptions);
+            if (child.getParent() instanceof ShortcutAndWidgetContainer) {
+                dv.setSourceRotation(child.getRotation());
+            }
         }
         return dv;
     }
@@ -4041,6 +4044,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             scaleXY[0] = scaleXY[1] = Math.min(scaleXY[0], scaleXY[1]);
         }
 
+        dragView.setDropTarget(finalView);
         DragLayer dragLayer = mLauncher.getDragLayer();
         if (animationType == CANCEL_TWO_STAGE_WIDGET_DROP_ANIMATION) {
             mLauncher.getDragLayer().animateViewIntoPosition(dragView, finalPos, 0f, 0.1f, 0.1f,

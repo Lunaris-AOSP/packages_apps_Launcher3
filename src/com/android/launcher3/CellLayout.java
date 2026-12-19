@@ -695,7 +695,11 @@ public class CellLayout extends ViewGroup {
                 && lp.isFreeform) {
             canvas.translate(mShortcutsAndWidgets.getLeft() + lp.x,
                     mShortcutsAndWidgets.getTop() + lp.y);
-            canvas.scale(lp.freeformScale, lp.freeformScale, lp.width / 2f, lp.height / 2f);
+            boolean rotated = lp.freeformRotation != 0f;
+            float pivotX = rotated ? child.getPivotX() : lp.width / 2f;
+            float pivotY = rotated ? child.getPivotY() : lp.height / 2f;
+            canvas.rotate(lp.freeformRotation, pivotX, pivotY);
+            canvas.scale(lp.freeformScale, lp.freeformScale, pivotX, pivotY);
             return;
         }
         cellToPoint(cellX, cellY, mTempLocation);
@@ -719,10 +723,12 @@ public class CellLayout extends ViewGroup {
         View[] children = new View[count];
         float[][] centers = new float[count][2];
         float[] sizes = new float[count];
+        float[] rotations = new float[count];
         for (int i = 0; i < count; i++) {
             View child = mShortcutsAndWidgets.getChildAt(i);
             if (!(child instanceof Reorderable item) || child.getVisibility() != VISIBLE) continue;
             children[i] = child;
+            rotations[i] = child.getRotation();
             mShortcutsAndWidgets.getVisualCenter(child, centers[i]);
             MultiTranslateDelegate translate = item.getTranslateDelegate();
             centers[i][0] += translate.getTranslationX(INDEX_REORDER_PREVIEW_OFFSET).getValue();
@@ -734,12 +740,14 @@ public class CellLayout extends ViewGroup {
         change.run();
         for (int i = 0; i < count; i++) {
             if (children[i] != null) {
-                animateFreeformFrom(children[i], centers[i][0], centers[i][1], sizes[i]);
+                animateFreeformFrom(children[i], centers[i][0], centers[i][1], sizes[i],
+                        rotations[i]);
             }
         }
     }
 
-    void animateFreeformFrom(View child, float centerX, float centerY, float visualSize) {
+    void animateFreeformFrom(View child, float centerX, float centerY, float visualSize,
+            float startRotation) {
         if (!(child instanceof Reorderable item)
                 || child.getParent() != mShortcutsAndWidgets) return;
         CellLayoutLayoutParams lp = (CellLayoutLayoutParams) child.getLayoutParams();
@@ -755,13 +763,20 @@ public class CellLayout extends ViewGroup {
         float newSize = mShortcutsAndWidgets.getVisualSize(child);
         float startScale = newSize > 0 && visualSize > 0 ? visualSize / newSize : 1f;
         boolean scales = Math.abs(startScale - 1f) > 0.01f;
+        float rotationDelta =
+                FreeformPlacement.normalizeRotation(startRotation - lp.freeformRotation);
+        boolean rotates = Math.abs(rotationDelta) > 0.5f;
         MultiTranslateDelegate translate = item.getTranslateDelegate();
         translate.setTranslation(INDEX_REORDER_PREVIEW_OFFSET, dx, dy);
-        if (Math.abs(dx) < 1f && Math.abs(dy) < 1f && !scales) {
+        if (Math.abs(dx) < 1f && Math.abs(dy) < 1f && !scales && !rotates) {
             translate.setTranslation(INDEX_REORDER_PREVIEW_OFFSET, 0, 0);
             return;
         }
         if (scales) item.setReorderBounceScale(lp.freeformScale * startScale);
+        if (rotates) {
+            child.setRotation(lp.freeformRotation + rotationDelta);
+            mShortcutsAndWidgets.updateRotationPivot(child);
+        }
         ValueAnimator animator = ValueAnimator.ofFloat(1f, 0f);
         animator.setDuration(FREEFORM_CHANGE_DURATION);
         animator.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
@@ -772,11 +787,16 @@ public class CellLayout extends ViewGroup {
                 item.setReorderBounceScale(
                         lp.freeformScale * (1f + (startScale - 1f) * progress));
             }
+            if (rotates) child.setRotation(lp.freeformRotation + rotationDelta * progress);
         });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
                 if (scales) item.setReorderBounceScale(lp.freeformScale);
+                if (rotates) {
+                    child.setRotation(lp.freeformRotation);
+                    if (lp.freeformRotation == 0f) child.resetPivot();
+                }
                 mReorderAnimators.remove(lp, animator);
             }
         });
@@ -835,12 +855,14 @@ public class CellLayout extends ViewGroup {
                 ? Math.round(placement.getWidth() * gridWidth) : bounds.width();
         int height = placement.hasSize()
                 ? Math.round(placement.getHeight() * gridHeight) : bounds.height();
+        int boundingWidth = Math.round(placement.boundingWidth(width, height));
+        int boundingHeight = Math.round(placement.boundingHeight(width, height));
         int left = Utilities.boundToRange(
-                Math.round(placement.getCenterX() * gridWidth - width / 2f),
-                0, Math.max(0, gridWidth - width));
+                Math.round(placement.getCenterX() * gridWidth - boundingWidth / 2f),
+                0, Math.max(0, gridWidth - boundingWidth)) + (boundingWidth - width) / 2;
         int top = Utilities.boundToRange(
-                Math.round(placement.getCenterY() * gridHeight - height / 2f),
-                0, Math.max(0, gridHeight - height));
+                Math.round(placement.getCenterY() * gridHeight - boundingHeight / 2f),
+                0, Math.max(0, gridHeight - boundingHeight)) + (boundingHeight - height) / 2;
         bounds.set(left, top, left + width, top + height);
         bounds.offset(mShortcutsAndWidgets.getLeft(), mShortcutsAndWidgets.getTop());
     }

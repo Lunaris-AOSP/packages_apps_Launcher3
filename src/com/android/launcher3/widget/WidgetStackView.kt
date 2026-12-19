@@ -200,6 +200,7 @@ class WidgetStackView @JvmOverloads constructor(
         child.translationY = 0f
         child.scaleX = 1f
         child.scaleY = 1f
+        child.rotation = 0f
         child.setOnLongClickListener {
             // Forward long clicks to the stack view so Launcher popup menu triggers
             performLongClick()

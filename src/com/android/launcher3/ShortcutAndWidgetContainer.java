@@ -144,6 +144,12 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
             lp.freeformScale = scale;
             reorderable.setReorderBounceScale(scale);
         }
+        float rotation = placement == null ? 0f : placement.getRotation();
+        if (lp.freeformRotation != rotation) {
+            lp.freeformRotation = rotation;
+            child.setRotation(rotation);
+            if (rotation == 0f) child.resetPivot();
+        }
         if (placement == null || !lp.isLockedToGrid) return;
 
         int gridWidth = getGridWidth();
@@ -161,8 +167,10 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
             }
             float width = lp.width * widgetScale.x;
             float height = lp.height * widgetScale.y;
-            lp.x = Math.round(clampCenter(centerX, width, gridWidth) - width / 2f);
-            lp.y = Math.round(clampCenter(centerY, height, gridHeight) - height / 2f);
+            lp.x = Math.round(clampCenter(centerX,
+                    placement.boundingWidth(width, height), gridWidth) - width / 2f);
+            lp.y = Math.round(clampCenter(centerY,
+                    placement.boundingHeight(width, height), gridHeight) - height / 2f);
             return;
         }
 
@@ -178,8 +186,17 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
             width = Math.min(width, iconSize);
             height = Math.min(height, iconSize + labelHeight);
         }
-        lp.x = Math.round(clampCenter(centerX, width, gridWidth) - lp.width / 2f);
-        lp.y = Math.round(clampCenter(centerY, height, gridHeight) - lp.height / 2f);
+        lp.x = Math.round(clampCenter(centerX,
+                placement.boundingWidth(width, height), gridWidth) - lp.width / 2f);
+        lp.y = Math.round(clampCenter(centerY,
+                placement.boundingHeight(width, height), gridHeight) - lp.height / 2f);
+    }
+
+    void updateRotationPivot(View child) {
+        if (isWidget(child) || !(child instanceof DraggableView draggable)) return;
+        draggable.getWorkspaceVisualDragBounds(mTmpFreeformBounds);
+        child.setPivotX(mTmpFreeformBounds.exactCenterX());
+        child.setPivotY(mTmpFreeformBounds.exactCenterY());
     }
 
     private static float clampCenter(float center, float size, int available) {
@@ -207,8 +224,9 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
         CellLayoutLayoutParams lp = (CellLayoutLayoutParams) child.getLayoutParams();
         Rect bounds = mTmpFreeformBounds;
         draggable.getWorkspaceVisualDragBounds(bounds);
-        point[0] += direction * (bounds.exactCenterX() - lp.width / 2f) * lp.freeformScale;
-        point[1] += direction * (bounds.exactCenterY() - lp.height / 2f) * lp.freeformScale;
+        float scale = lp.freeformRotation == 0f ? lp.freeformScale : 1f;
+        point[0] += direction * (bounds.exactCenterX() - lp.width / 2f) * scale;
+        point[1] += direction * (bounds.exactCenterY() - lp.height / 2f) * scale;
     }
 
     public void getVisualCenter(View child, float[] out) {
@@ -274,6 +292,20 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
     }
 
     public void placeFreeform(View child, FreeformPlacement base, float visualX, float visualY) {
+        applyPlacementAt(child, base, visualX, visualY);
+        requestLayout();
+    }
+
+    public void rotateFreeform(View child, FreeformPlacement base, float degrees,
+            float visualX, float visualY) {
+        FreeformPlacement placement = base.withRotation(degrees);
+        if (((ItemInfo) child.getTag()).freeform != null
+                && child.getRotation() == placement.getRotation()) return;
+        applyPlacementAt(child, placement, visualX, visualY);
+    }
+
+    private void applyPlacementAt(
+            View child, FreeformPlacement base, float visualX, float visualY) {
         ItemInfo info = (ItemInfo) child.getTag();
         if (isResized(info.freeform, base)) child.requestLayout();
         info.freeform = base;
@@ -290,7 +322,6 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
         setupLp(child);
         layoutChild(child);
         info.freeform = currentPlacement(child);
-        requestLayout();
     }
 
     public void scaleFreeform(View child, FreeformPlacement base, float scale, float visualSize,
@@ -582,6 +613,7 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
                     childLeft, childTop, childLeft + lp.width, childTop + lp.height);
         }
         child.layout(childLeft, childTop, childLeft + lp.width, childTop + lp.height);
+        if (child.getRotation() != 0f) updateRotationPivot(child);
         if (mTranslationProvider != null) {
             final float tx = mTranslationProvider.getTranslationX(lp.getCellX());
             if (child instanceof Reorderable) {

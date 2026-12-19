@@ -54,6 +54,9 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
         private const val DAMPING_SHAPE_POSITION = 0.8f
         private const val STIFFNESS_ALPHA = 1600f
         private const val DAMPING_ALPHA = 0.9f
+        private const val STIFFNESS_ROTATION_OPEN = 1600f
+        private const val DAMPING_ROTATION = 1f
+        private const val MIN_VISIBLE_CHANGE_DEGREES = 0.1f
         private const val STIFFNESS_LAUNCHER_SCRIM = 380f
         private const val DAMPING_LAUNCHER_SCRIM = 0.98f
 
@@ -166,6 +169,25 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 property = View.TRANSLATION_Y,
                 view = folder,
             )
+            val iconRotation = folder.folderIcon.rotation
+            if (iconRotation != 0f) {
+                folder.pivotX = clipRevealData.backgroundStartRect.exactCenterX()
+                folder.pivotY = clipRevealData.backgroundStartRect.exactCenterY()
+                playSpringAnimation(
+                    context = folder.context,
+                    animatorSet = animatorSet,
+                    isOpening = isOpening,
+                    startDelay = 0,
+                    stiffness =
+                        if (isOpening) STIFFNESS_ROTATION_OPEN else STIFFNESS_SHAPE_POSITION,
+                    damping = DAMPING_ROTATION,
+                    startValue = iconRotation,
+                    endValue = 0f,
+                    minVisibleChange = MIN_VISIBLE_CHANGE_DEGREES,
+                    property = View.ROTATION,
+                    view = folder,
+                )
+            }
             val contentScaleAnimator =
                 playSpringAnimation(
                     context = folder.context,

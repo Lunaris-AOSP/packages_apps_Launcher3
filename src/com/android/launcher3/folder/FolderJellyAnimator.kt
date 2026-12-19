@@ -9,6 +9,7 @@ import android.view.View
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
+import com.android.launcher3.ShortcutAndWidgetContainer
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -55,8 +56,7 @@ class FolderJellyAnimator(private val view: View) {
         val pivotX = if (view.width > 0) view.width / 2f else (view.layoutParams?.width ?: 0) / 2f
         val pivotY = if (view.height > 0) view.height / 2f else (view.layoutParams?.height ?: 0) / 2f
         if (pivotX > 0f && pivotY > 0f) {
-            view.pivotX = pivotX
-            view.pivotY = pivotY
+            setPivot(pivotX, pivotY)
         }
 
         val axisBias = resolveAxisBias(travelDx, travelDy)
@@ -88,8 +88,7 @@ class FolderJellyAnimator(private val view: View) {
         if (!canAnimate()) return
 
         if (pivotX > 0f && pivotY > 0f) {
-            view.pivotX = pivotX
-            view.pivotY = pivotY
+            setPivot(pivotX, pivotY)
         }
 
         val axisBias = resolveAxisBias(travelDx, travelDy)
@@ -119,8 +118,7 @@ class FolderJellyAnimator(private val view: View) {
         if (!canAnimate()) return
 
         if (pivotX > 0f && pivotY > 0f) {
-            view.pivotX = pivotX
-            view.pivotY = pivotY
+            setPivot(pivotX, pivotY)
         }
 
         startSprings(
@@ -169,7 +167,17 @@ class FolderJellyAnimator(private val view: View) {
         maybeResetPivot()
     }
 
+    private val isRotatedItem: Boolean
+        get() = view.rotation != 0f && view.parent is ShortcutAndWidgetContainer
+
+    private fun setPivot(pivotX: Float, pivotY: Float) {
+        if (isRotatedItem) return
+        view.pivotX = pivotX
+        view.pivotY = pivotY
+    }
+
     private fun maybeResetPivot() {
+        if (isRotatedItem) return
         if (!isRunning && abs(view.scaleX - 1f) < PIVOT_RESET_EPSILON
             && abs(view.scaleY - 1f) < PIVOT_RESET_EPSILON
         ) {

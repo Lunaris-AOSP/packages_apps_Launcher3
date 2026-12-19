@@ -84,6 +84,8 @@ public class CellLayoutLayoutParams extends ViewGroup.MarginLayoutParams {
 
     public float freeformScale = 1f;
 
+    public float freeformRotation;
+
     public int reportedWidgetWidth;
 
     public int reportedWidgetHeight;

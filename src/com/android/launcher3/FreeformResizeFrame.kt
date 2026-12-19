@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -29,10 +30,14 @@ import com.android.launcher3.views.BaseDragLayer
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 import com.android.launcher3.widget.RoundedCornerEnforcement
 import com.android.launcher3.widget.WidgetStackView
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 class FreeformResizeFrame
 private constructor(private val target: View, private val cellLayout: CellLayout) :
@@ -42,6 +47,7 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         NONE,
         MOVE,
         RESIZE,
+        ROTATE,
     }
 
     private val launcher = Launcher.getLauncher(context)
@@ -51,6 +57,10 @@ private constructor(private val target: View, private val cellLayout: CellLayout
     private val isWidget = target is LauncherAppWidgetHostView || target is WidgetStackView
     private val density = resources.displayMetrics.density
     private val padding = resources.getDimension(R.dimen.folder_resize_handle_touch_size) / 2f
+    private val rotateHandleOffset = ROTATE_HANDLE_OFFSET_DP * density
+    private val rotateHandleRadius = ROTATE_HANDLE_RADIUS_DP * density
+    private val verticalPadding =
+        max(padding, rotateHandleOffset + ROTATE_HANDLE_TOUCH_RADIUS_DP * density)
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val cornerRadius =
         if (isWidget) {
@@ -63,6 +73,8 @@ private constructor(private val target: View, private val cellLayout: CellLayout
     private val handles = Path()
     private val visualBounds = Rect()
     private val points = FloatArray(4)
+    private val rotatedPoint = FloatArray(2)
+    private val rotateIcon = Path()
 
     private val outlinePaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -77,6 +89,19 @@ private constructor(private val target: View, private val cellLayout: CellLayout
             strokeJoin = Paint.Join.ROUND
         }
 
+    private val rotateFillPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = context.getColor(R.color.materialColorPrimary)
+        }
+    private val rotateIconPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2 * density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = context.getColor(R.color.materialColorOnPrimary)
+        }
+
     private var ignoreCurrentTouch = launcher.isTouchInProgress
     private var gesture = Gesture.NONE
     private var moved = false
@@ -88,6 +113,9 @@ private constructor(private val target: View, private val cellLayout: CellLayout
     private var startPlacement = FreeformPlacement(0.5f, 0.5f)
     private val startBounds = RectF()
     private var dragLayerScale = 1f
+    private var rotateHandleBelow = false
+    private var startTouchAngle = 0f
+    private var snapped = false
 
     private val preDrawListener = ViewTreeObserver.OnPreDrawListener {
         if (!mIsOpen) {
@@ -142,9 +170,11 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         computeTargetBounds(arcBounds)
         val lp = layoutParams as BaseDragLayer.LayoutParams
         val x = (arcBounds.left - padding).roundToInt()
-        val y = (arcBounds.top - padding).roundToInt()
+        val y = (arcBounds.top - verticalPadding).roundToInt()
         val width = (arcBounds.width() + 2 * padding).roundToInt()
-        val height = (arcBounds.height() + 2 * padding).roundToInt()
+        val height = (arcBounds.height() + 2 * verticalPadding).roundToInt()
+        if (rotation != target.rotation) rotation = target.rotation
+        updateRotateHandleSide(arcBounds)
         val resized = lp.width != width || lp.height != height
         if (lp.x == x && lp.y == y && !resized) return
         lp.x = x
@@ -153,10 +183,44 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         lp.height = height
         layout(x, y, x + width, y + height)
         if (!resized) return
-        outline.set(padding, padding, width - padding, height - padding)
+        outline.set(padding, verticalPadding, width - padding, height - verticalPadding)
         updateHandles(width, height)
         invalidate()
     }
+
+    private fun rotate(x: Float, y: Float, degrees: Float): FloatArray {
+        val radians = Math.toRadians(degrees.toDouble())
+        val cosine = cos(radians).toFloat()
+        val sine = sin(radians).toFloat()
+        rotatedPoint[0] = x * cosine - y * sine
+        rotatedPoint[1] = x * sine + y * cosine
+        return rotatedPoint
+    }
+
+    private fun updateRotateHandleSide(bounds: RectF) {
+        if (gesture != Gesture.NONE) return
+        val distance = bounds.height() / 2f + rotateHandleOffset
+        val below =
+            !isRotateHandleVisible(bounds, -distance) && isRotateHandleVisible(bounds, distance)
+        if (below == rotateHandleBelow) return
+        rotateHandleBelow = below
+        invalidate()
+    }
+
+    private fun isRotateHandleVisible(bounds: RectF, offset: Float): Boolean {
+        val (dx, dy) = rotate(0f, offset, target.rotation)
+        val x = bounds.centerX() + dx
+        val y = bounds.centerY() + dy
+        val insets = launcher.deviceProfile.insets
+        return x >= insets.left + rotateHandleRadius &&
+            x <= dragLayer.width - insets.right - rotateHandleRadius &&
+            y >= insets.top + rotateHandleRadius &&
+            y <= dragLayer.height - insets.bottom - rotateHandleRadius
+    }
+
+    private fun rotateHandleY() =
+        if (rotateHandleBelow) outline.bottom + rotateHandleOffset
+        else outline.top - rotateHandleOffset
 
     private fun outlineRadius() = min(cornerRadius, min(outline.width(), outline.height()) / 4f)
 
@@ -192,12 +256,33 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         val radius = outlineRadius()
         canvas.drawRoundRect(outline, radius, radius, outlinePaint)
         canvas.drawPath(handles, handlePaint)
+        drawRotateHandle(canvas)
+    }
+
+    private fun drawRotateHandle(canvas: Canvas) {
+        val x = outline.centerX()
+        val y = rotateHandleY()
+        val edge = if (rotateHandleBelow) outline.bottom else outline.top
+        canvas.drawLine(x, edge, x, y, outlinePaint)
+        canvas.drawCircle(x, y, rotateHandleRadius, rotateFillPaint)
+        val radius = rotateHandleRadius * 0.5f
+        val arrow = rotateHandleRadius * 0.3f
+        rotateIcon.reset()
+        arcBounds.set(x - radius, y - radius, x + radius, y + radius)
+        rotateIcon.arcTo(arcBounds, 0f, 270f, true)
+        rotateIcon.moveTo(x - arrow, y - radius - arrow)
+        rotateIcon.lineTo(x, y - radius)
+        rotateIcon.lineTo(x - arrow, y - radius + arrow)
+        canvas.drawPath(rotateIcon, rotateIconPaint)
     }
 
     private fun beginGesture(event: MotionEvent): Boolean {
         val lp = layoutParams as BaseDragLayer.LayoutParams
-        val x = event.x - lp.x
-        val y = event.y - lp.y
+        val centerX = lp.x + lp.width / 2f
+        val centerY = lp.y + lp.height / 2f
+        val (localX, localY) = rotate(event.x - centerX, event.y - centerY, -rotation)
+        val x = localX + lp.width / 2f
+        val y = localY + lp.height / 2f
         if (x < 0 || y < 0 || x > lp.width || y > lp.height) return false
         val insideX = min(padding, outline.width() / 3f)
         val insideY = min(padding, outline.height() / 3f)
@@ -207,6 +292,9 @@ private constructor(private val target: View, private val cellLayout: CellLayout
             if (y < outline.top + insideY) -1 else if (y > outline.bottom - insideY) 1 else 0
         gesture =
             when {
+                hypot(x - outline.centerX(), y - rotateHandleY()) <=
+                    ROTATE_HANDLE_TOUCH_RADIUS_DP * density -> Gesture.ROTATE
+                y < outline.top - padding || y > outline.bottom + padding -> return false
                 isWidget && (handleX != 0 || handleY != 0) -> Gesture.RESIZE
                 handleX != 0 && handleY != 0 -> Gesture.RESIZE
                 outline.contains(x, y) -> Gesture.MOVE
@@ -216,8 +304,43 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         startY = event.y
         moved = false
         captureStart()
+        startTouchAngle = touchAngle(event)
+        snapped = isSnapAngle(startPlacement.rotation)
         requestFocus()
         return true
+    }
+
+    private fun touchAngle(event: MotionEvent): Float {
+        val lp = layoutParams as BaseDragLayer.LayoutParams
+        return Math.toDegrees(
+                atan2(
+                        event.y - lp.y - lp.height / 2f,
+                        event.x - lp.x - lp.width / 2f,
+                    )
+                    .toDouble()
+            )
+            .toFloat()
+    }
+
+    private fun isSnapAngle(degrees: Float) = degrees % SNAP_ANGLE == 0f
+
+    private fun rotateTo(degrees: Float) {
+        container.rotateFreeform(
+            target,
+            startPlacement,
+            degrees,
+            startBounds.centerX(),
+            startBounds.centerY(),
+        )
+    }
+
+    private fun rotateWithTouch(event: MotionEvent) {
+        val degrees = startPlacement.rotation + touchAngle(event) - startTouchAngle
+        val nearest = (degrees / SNAP_ANGLE).roundToInt() * SNAP_ANGLE
+        val snap = abs(degrees - nearest) <= SNAP_THRESHOLD
+        if (snap && !snapped) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        snapped = snap
+        rotateTo(if (snap) nearest else degrees)
     }
 
     private fun captureStart() {
@@ -283,6 +406,7 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         val offsetX = dx / dragLayerScale
         val offsetY = dy / dragLayerScale
         when {
+            gesture == Gesture.ROTATE -> rotateWithTouch(event)
             gesture == Gesture.MOVE ->
                 moveTo(startBounds.centerX() + offsetX, startBounds.centerY() + offsetY)
             isWidget -> resizeWidget(offsetX, offsetY)
@@ -308,6 +432,10 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         val gridWidth = container.gridWidth.toFloat()
         val gridHeight = container.gridHeight.toFloat()
         val minSize = MIN_WIDGET_SIZE_DP * density
+        if (startPlacement.rotation != 0f) {
+            resizeRotatedWidget(offsetX, offsetY, minSize)
+            return
+        }
         var left = startBounds.left
         var top = startBounds.top
         var right = startBounds.right
@@ -317,6 +445,36 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         if (handleY < 0) top = max(0f, min(top + offsetY, bottom - minSize))
         if (handleY > 0) bottom = min(gridHeight, max(bottom + offsetY, top + minSize))
         setWidgetBounds(left, top, right, bottom)
+    }
+
+    private fun resizeRotatedWidget(offsetX: Float, offsetY: Float, minSize: Float) {
+        val (localX, localY) = rotate(offsetX, offsetY, -startPlacement.rotation)
+        val gridWidth = container.gridWidth.toFloat()
+        val gridHeight = container.gridHeight.toFloat()
+        val width =
+            if (handleX == 0) startBounds.width()
+            else
+                (startBounds.width() + localX * handleX)
+                    .coerceIn(min(minSize, gridWidth), gridWidth)
+        val height =
+            if (handleY == 0) startBounds.height()
+            else
+                (startBounds.height() + localY * handleY)
+                    .coerceIn(min(minSize, gridHeight), gridHeight)
+        val (shiftX, shiftY) =
+            rotate(
+                (width - startBounds.width()) / 2f * handleX,
+                (height - startBounds.height()) / 2f * handleY,
+                startPlacement.rotation,
+            )
+        val centerX = startBounds.centerX() + shiftX
+        val centerY = startBounds.centerY() + shiftY
+        setWidgetBounds(
+            centerX - width / 2f,
+            centerY - height / 2f,
+            centerX + width / 2f,
+            centerY + height / 2f,
+        )
     }
 
     private fun setWidgetBounds(left: Float, top: Float, right: Float, bottom: Float) {
@@ -340,8 +498,9 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         val halfWidth = startBounds.width() / 2f
         val halfHeight = startBounds.height() / 2f
         val length = hypot(halfWidth, halfHeight).coerceAtLeast(1f)
+        val (localX, localY) = rotate(offsetX, offsetY, -startPlacement.rotation)
         val growth =
-            (offsetX * handleX * halfWidth + offsetY * handleY * halfHeight) / (length * length)
+            (localX * handleX * halfWidth + localY * handleY * halfHeight) / (length * length)
         scaleIcon(startPlacement.scale * (1f + growth))
     }
 
@@ -362,16 +521,32 @@ private constructor(private val target: View, private val cellLayout: CellLayout
 
     private fun finishGesture() {
         val changed = gesture != Gesture.NONE && moved
+        val rotated = gesture == Gesture.ROTATE
         gesture = Gesture.NONE
         moved = false
         setResizing(false)
-        if (changed) commit()
+        if (changed) commit(rotated)
     }
 
-    private fun commit() {
+    fun releaseForTwist(): View? {
+        if (!mIsOpen || target.parent !== container || gesture == Gesture.ROTATE) return null
+        finishGesture()
+        return target
+    }
+
+    private fun commit(rotated: Boolean = false) {
         container.commitPlacement(target)
         launcher.modelWriter.updateFreeformInDatabase(listOf(item))
-        announceForAccessibility(context.getString(R.string.freeform_item_updated))
+        announceForAccessibility(
+            if (rotated) {
+                context.getString(
+                    R.string.freeform_item_rotated,
+                    item.freeform?.rotation?.roundToInt() ?: 0,
+                )
+            } else {
+                context.getString(R.string.freeform_item_updated)
+            }
+        )
     }
 
     private fun cancelGesture() {
@@ -418,6 +593,12 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         commit()
     }
 
+    private fun rotateBy(degrees: Float) {
+        captureStart()
+        rotateTo(startPlacement.rotation + degrees)
+        commit(rotated = true)
+    }
+
     private fun resetToGrid() {
         cellLayout.animateFreeformChange { container.setFreeformPlacement(target, null) }
         launcher.modelWriter.updateFreeformInDatabase(listOf(item))
@@ -439,6 +620,18 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         )
         info.addAction(
             AccessibilityNodeInfo.AccessibilityAction(
+                R.string.freeform_rotate_left,
+                context.getString(R.string.freeform_rotate_left),
+            )
+        )
+        info.addAction(
+            AccessibilityNodeInfo.AccessibilityAction(
+                R.string.freeform_rotate_right,
+                context.getString(R.string.freeform_rotate_right),
+            )
+        )
+        info.addAction(
+            AccessibilityNodeInfo.AccessibilityAction(
                 R.string.freeform_reset,
                 context.getString(R.string.freeform_reset),
             )
@@ -449,6 +642,8 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         when (action) {
             AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> resizeBy(RESIZE_STEP)
             AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> resizeBy(1f / RESIZE_STEP)
+            R.string.freeform_rotate_left -> rotateBy(-ROTATE_STEP)
+            R.string.freeform_rotate_right -> rotateBy(ROTATE_STEP)
             R.string.freeform_reset -> resetToGrid()
             else -> return super.performAccessibilityAction(action, arguments)
         }
@@ -467,6 +662,8 @@ private constructor(private val target: View, private val cellLayout: CellLayout
             KeyEvent.KEYCODE_NUMPAD_ADD -> resizeBy(RESIZE_STEP)
             KeyEvent.KEYCODE_MINUS,
             KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> resizeBy(1f / RESIZE_STEP)
+            KeyEvent.KEYCODE_LEFT_BRACKET -> rotateBy(-ROTATE_STEP)
+            KeyEvent.KEYCODE_RIGHT_BRACKET -> rotateBy(ROTATE_STEP)
             KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_ESCAPE -> {
                 close(true)
@@ -512,6 +709,12 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         private const val MIN_WIDGET_SIZE_DP = 40f
         private const val NUDGE_DP = 4f
         private const val RESIZE_STEP = 1.1f
+        private const val ROTATE_HANDLE_OFFSET_DP = 36f
+        private const val ROTATE_HANDLE_RADIUS_DP = 12f
+        private const val ROTATE_HANDLE_TOUCH_RADIUS_DP = 22f
+        private const val ROTATE_STEP = 15f
+        private const val SNAP_ANGLE = 360f
+        private const val SNAP_THRESHOLD = 2f
 
         @JvmStatic
         fun show(view: View, cellLayout: CellLayout): Boolean {

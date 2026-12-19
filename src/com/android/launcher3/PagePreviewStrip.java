@@ -441,7 +441,10 @@ public class PagePreviewStrip extends HorizontalScrollView implements DropTarget
             mCellRect.set(centerX - halfWidth, centerY - halfHeight,
                     centerX + halfWidth, centerY + halfHeight);
             float radius = large ? mWidgetRadius : mCellRadius;
+            canvas.save();
+            canvas.rotate(lp.freeformRotation, centerX, centerY);
             canvas.drawRoundRect(mCellRect, radius, radius, mPaint);
+            canvas.restore();
         }
 
         private void drawCell(Canvas canvas, int x, int y, int spanX, int spanY) {

@@ -67,6 +67,7 @@ import java.util.List;
  */
 public class FolderAnimationManager implements FolderAnimationCreator {
 
+    private static final float FOLDER_ROTATION_OPEN_FRACTION = 0.8f;
     private static final float EXTRA_FOLDER_REVEAL_RADIUS_PERCENTAGE = 0.125F;
     private static final int FOLDER_NAME_ALPHA_DURATION = 32;
     private static final int LARGE_FOLDER_FOOTER_DURATION = 128;
@@ -234,6 +235,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 Math.round((totalOffsetX + initialBackgroundWidth)),
                 Math.round((paddingOffsetY + initialBackgroundHeight)));
         Rect endRect = new Rect(0, 0, lp.width, lp.height);
+        float folderIconRotation = mFolderIcon.getRotation();
         float initialRadius = mPreviewBackground.getDrawnCornerRadius()
                 * scaleRelativeToDragLayer;
         float finalRadius = mFolderBackground.getCornerRadius();
@@ -262,6 +264,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         }
         play(a, getAnimator(mFolder, View.TRANSLATION_X, xDistance, 0f));
         play(a, getAnimator(mFolder, View.TRANSLATION_Y, yDistance, 0f));
+        if (folderIconRotation != 0f) {
+            mFolder.setPivotX(startRect.exactCenterX());
+            mFolder.setPivotY(startRect.exactCenterY());
+            play(a, getAnimator(mFolder, View.ROTATION, folderIconRotation, 0f), 0,
+                    mIsOpening ? (int) (mDuration * FOLDER_ROTATION_OPEN_FRACTION) : mDuration);
+        }
         play(a, getAnimator(mFolder.mContent, SCALE_PROPERTY, initialScale, finalScale));
         play(a, getAnimator(mFolder.mFooter, SCALE_PROPERTY, initialScale, finalScale));
 
@@ -374,6 +382,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 super.onAnimationEnd(animation);
                 mFolder.setTranslationX(0.0f);
                 mFolder.setTranslationY(0.0f);
+                mFolder.setRotation(0f);
                 if (mIsOpening) {
                     mFolder.setTranslationZ(0.0f);
                 }

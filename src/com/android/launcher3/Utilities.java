@@ -264,7 +264,7 @@ public final class Utilities {
             }
 
             if (!ignoreTransform) {
-                v.getMatrix().mapPoints(coord);
+                getUprightMatrix(v).mapPoints(coord);
             }
             offsetPoints(coord, v.getLeft(), v.getTop());
             scale *= v.getScaleX();
@@ -272,6 +272,17 @@ public final class Utilities {
             v = v.getParent() instanceof View ? (View) v.getParent() : null;
         }
         return scale;
+    }
+
+    private static Matrix getUprightMatrix(View v) {
+        float rotation = v.getRotation();
+        if (rotation == 0f || !(v.getParent() instanceof ShortcutAndWidgetContainer)) {
+            return v.getMatrix();
+        }
+        Matrix matrix = new Matrix(v.getMatrix());
+        matrix.postRotate(-rotation, v.getPivotX() + v.getTranslationX(),
+                v.getPivotY() + v.getTranslationY());
+        return matrix;
     }
 
     /**

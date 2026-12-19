@@ -368,7 +368,8 @@ public final class WorkspaceBatchEditor {
             ItemInfo info = (ItemInfo) icon.getTag();
             container.placeFreeform(icon, container.getOrCreatePlacement(icon),
                     centers[i][0] + dx, centers[i][1] + dy);
-            target.animateFreeformFrom(icon, drop[0], drop[1], icon.getIconSize());
+            target.animateFreeformFrom(icon, drop[0], drop[1], icon.getIconSize(),
+                    icon.getRotation());
             items.add(info);
         }
         mLauncher.getModelWriter().updateFreeformInDatabase(items);

@@ -99,6 +99,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     protected final T mActivity;
     private final BaseDragLayer<T> mDragLayer;
     private boolean mHasDrawn = false;
+    private float mDropRotation;
 
     final ValueAnimator mScaleAnim;
     final ValueAnimator mShiftAnim;
@@ -164,7 +165,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
         addView(content, new LayoutParams(width, height));
 
         // If there is already a scale set on the content, we don't want to clip the children.
-        if (content.getScaleX() != 1 || content.getScaleY() != 1) {
+        if (content.getScaleX() != 1 || content.getScaleY() != 1 || content.getRotation() != 0) {
             setClipChildren(false);
             setClipToPadding(false);
         }
@@ -230,6 +231,19 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
 
         mBlurSizeOutline = getResources().getDimensionPixelSize(R.dimen.blur_size_medium_outline);
         setWillNotDraw(false);
+    }
+
+    public void setSourceRotation(float rotation) {
+        mDropRotation = rotation;
+        setRotation(rotation);
+    }
+
+    public void setDropTarget(@Nullable View target) {
+        mDropRotation = target == null || target == mContent ? 0f : target.getRotation();
+    }
+
+    public float getDropRotation() {
+        return mDropRotation;
     }
 
     /** Callback invoked when the scale animation ends. */
@@ -386,6 +400,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
         newContent.setScaleType(ImageView.ScaleType.FIT_XY);
         newContent.measure(makeMeasureSpec(mWidth, EXACTLY), makeMeasureSpec(mHeight, EXACTLY));
         newContent.layout(0, 0, mWidth, mHeight);
+        newContent.setRotation(mContent.getRotation());
         addViewInLayout(newContent, 0, new LayoutParams(mWidth, mHeight));
 
         AnimatorSet anim = new AnimatorSet();
@@ -511,8 +526,14 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
             view.measure(makeMeasureSpec(mWidth, EXACTLY), makeMeasureSpec(mHeight, EXACTLY));
             view.layout(mContent.getLeft(), mContent.getTop(),
                     mContent.getRight(), mContent.getBottom());
-            setClipToOutline(mContent.getClipToOutline());
-            setOutlineProvider(mContent.getOutlineProvider());
+            view.setRotation(mContent.getRotation());
+            if (mContent.getRotation() == 0f) {
+                setClipToOutline(mContent.getClipToOutline());
+                setOutlineProvider(mContent.getOutlineProvider());
+            } else {
+                view.setClipToOutline(mContent.getClipToOutline());
+                view.setOutlineProvider(mContent.getOutlineProvider());
+            }
             addViewInLayout(view, indexOfChild(mContent), mContent.getLayoutParams(), true);
 
             removeViewInLayout(mContent);
