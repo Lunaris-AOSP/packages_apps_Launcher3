@@ -369,6 +369,7 @@ private constructor(private val target: View, private val cellLayout: CellLayout
         if (launcher.dragController.isDragging) return false
         val popup = PopupContainer.getOpen(launcher)
         if (popup != null && dragLayer.isEventOverView(popup, event)) return false
+        if (launcher.workspace.batchEditor.isEventOverControls(event)) return false
         if (beginGesture(event)) return true
         popup?.close(true)
         close(true)

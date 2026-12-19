@@ -558,7 +558,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             layout.markCellsAsUnoccupiedForView(mDragInfo.cell);
         }
 
-        if (options.isWorkspaceBatchDrag) getBatchEditor().onDragStart();
+        getBatchEditor().onDragStart();
 
         updateChildrenLayersEnabled();
 
@@ -1225,6 +1225,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         // Now that we have removed some pages, ensure state description is up to date.
         updateAccessibilityViewPageDescription();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        boolean handled = super.dispatchTouchEvent(ev);
+        if (mBatchEditor != null) mBatchEditor.trackTouch(ev);
+        return handled;
     }
 
     /**
@@ -2117,7 +2124,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         if (child instanceof BubbleTextView) {
             BubbleTextView btv = (BubbleTextView) child;
-            if (!dragOptions.isAccessibleDrag && !dragOptions.isWorkspaceBatchDrag) {
+            if (!dragOptions.isAccessibleDrag && !getBatchEditor().isActive()) {
                 dragOptions.preDragCondition =
                         btv.startLongPressAction(mLauncher.getPopupControllerForAppIcons());
             }
@@ -2130,7 +2137,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 || (child instanceof FolderIcon folderIcon && folderIcon.mInfo != null
                         && folderIcon.mInfo.container == CONTAINER_DESKTOP))
                 && child instanceof Poppable
-                && !dragOptions.isAccessibleDrag) {
+                && !dragOptions.isAccessibleDrag
+                && !getBatchEditor().isActive()) {
             Popup popup = mLauncher.getPopupControllerForHomeScreenItems()
                     .show(child);
             if (popup != null) {
@@ -3128,6 +3136,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         setCurrentDragOverlappingLayout(null);
 
         mSpringLoadedDragController.cancel();
+        getBatchEditor().cancelEdgeSnap();
     }
 
     private void enforceDragParity(String event, int update, int expectedValue) {
@@ -3276,6 +3285,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     public void onDragOver(DragObject d) {
         // Skip drag over events while we are dragging over side pages
         if (!transitionStateShouldAllowDrop()) return;
+
+        getBatchEditor().onDragOver(d);
 
         ItemInfo item = d.dragInfo;
         if (item == null) {
