@@ -96,6 +96,7 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
     // Related to adjacent page hints
     private final ViewGroupFocusHelper mFocusIndicatorHelper;
     private Scrim mWorkspaceDragScrim;
+    private Scrim mFolderScrim;
 
     /**
      * Used to create a new DragLayer from XML.
@@ -121,6 +122,7 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
         mDragController = dragController;
         recreateControllers();
         mWorkspaceDragScrim = new Scrim(this);
+        mFolderScrim = new Scrim(this);
         workspace.addOverlayCallback(this);
     }
 
@@ -515,8 +517,21 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
         super.dispatchDraw(canvas);
     }
 
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        boolean more = super.drawChild(canvas, child, drawingTime);
+        if (child.getId() == R.id.scrim_view) {
+            mFolderScrim.draw(canvas);
+        }
+        return more;
+    }
+
     public Scrim getWorkspaceDragScrim() {
         return mWorkspaceDragScrim;
+    }
+
+    public Scrim getFolderScrim() {
+        return mFolderScrim;
     }
 
     @Override

@@ -285,6 +285,7 @@ import java.util.stream.Stream;
 
 public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         SystemShortcut.BubbleActivityStarter, AllAppsStore.OnUpdateListener {
+    private static final float FOLDER_WALLPAPER_DEPTH = 0.3f;
     private static final boolean TRACE_LAYOUTS =
             SystemProperties.getBoolean("persist.debug.trace_layouts", false);
     private static final String TRACE_RELAYOUT_CLASS =
@@ -1213,6 +1214,12 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
                     progress, 0f, 1f, 0f,
                     getDeviceProfile().getBottomSheetProfile().getBottomSheetDepth(), EMPHASIZED));
         }
+    }
+
+    @Override
+    protected void onFolderTransition(float progress) {
+        super.onFolderTransition(progress);
+        getDepthController().setFolderDepth(progress * FOLDER_WALLPAPER_DEPTH);
     }
 
     @Override

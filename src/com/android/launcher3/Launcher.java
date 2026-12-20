@@ -21,6 +21,7 @@ import static android.view.WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE
 import static android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
 
 import static com.android.app.animation.Interpolators.EMPHASIZED;
+import static com.android.app.animation.Interpolators.EMPHASIZED_DECELERATE;
 import static com.android.launcher3.AbstractFloatingView.TYPE_FOLDER;
 import static com.android.launcher3.AbstractFloatingView.TYPE_ICON_SURFACE;
 import static com.android.launcher3.AbstractFloatingView.TYPE_REBIND_SAFE;
@@ -29,6 +30,7 @@ import static com.android.launcher3.AbstractFloatingView.getTopOpenViewWithType;
 import static com.android.launcher3.Flags.allAppsBlur;
 import static com.android.launcher3.Flags.refactorTaskbarUiState;
 import static com.android.launcher3.LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY;
+import static com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_FOLDER;
 import static com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_WIDGET_TRANSITION;
 import static com.android.launcher3.LauncherAnimUtils.SPRING_LOADED_EXIT_DELAY;
 import static com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY;
@@ -76,6 +78,7 @@ import static com.android.launcher3.Workspace.mapOverCellLayouts;
 import static com.android.launcher3.anim.AnimatorListeners.forEndCallback;
 import static com.android.launcher3.config.FeatureFlags.FOLDABLE_SINGLE_PAGE;
 import static com.android.launcher3.config.FeatureFlags.MULTI_SELECT_EDIT_MODE;
+import static com.android.launcher3.graphics.Scrim.SCRIM_PROGRESS;
 import static com.android.launcher3.icons.BitmapRenderer.createHardwareBitmap;
 import static com.android.launcher3.logging.KeyboardStateManager.KeyboardState.HIDE;
 import static com.android.launcher3.logging.KeyboardStateManager.KeyboardState.SHOW;
@@ -116,6 +119,7 @@ import static com.android.launcher3.util.SettingsCache.TOUCHPAD_NATURAL_SCROLLIN
 import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.annotation.TargetApi;
 import android.appwidget.AppWidgetHostView;
@@ -178,6 +182,7 @@ import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.allapps.AllAppsTransitionController;
 import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.allapps.DiscoveryBounce;
+import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.anim.AnimationSuccessListener;
 import com.android.launcher3.anim.PropertyListBuilder;
 import com.android.launcher3.apppairs.AppPairIcon;
@@ -344,6 +349,13 @@ public class Launcher extends StatefulActivity<LauncherState>
             WORKSPACE_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_WIDGET_TRANSITION);
     private static final FloatProperty<Hotseat> HOTSEAT_WIDGET_SCALE =
             HOTSEAT_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_WIDGET_TRANSITION);
+    private static final FloatProperty<Workspace<?>> WORKSPACE_FOLDER_SCALE =
+            WORKSPACE_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER);
+    private static final FloatProperty<Hotseat> HOTSEAT_FOLDER_SCALE =
+            HOTSEAT_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER);
+    private static final float FOLDER_WORKSPACE_SCALE = 0.975f;
+    private static final float FOLDER_SCRIM_ALPHA = 0.1f;
+    private static final long FOLDER_TRANSITION_DURATION_MS = 400;
 
     private final ModelCallbacks mModelCallbacks = createModelCallbacks();
 
@@ -453,6 +465,8 @@ public class Launcher extends StatefulActivity<LauncherState>
 
     // QuickSpace
     private AtAGlanceView mQuickSpace;
+
+    private final AnimatedFloat mFolderProgress = new AnimatedFloat(this::onFolderTransition);
 
     public static Launcher getLauncher(Context context) {
         return fromContext(context);
@@ -1863,6 +1877,7 @@ public class Launcher extends StatefulActivity<LauncherState>
     @Override
     public void onDestroy() {
         mWorkspace.getBatchEditor().close();
+        setFolderBackdropVisible(false, false);
         super.onDestroy();
         ACTIVITY_TRACKER.onContextDestroyed(this);
 
@@ -3024,6 +3039,41 @@ public class Launcher extends StatefulActivity<LauncherState>
                 mDeviceProfile.getBottomSheetProfile().getBottomSheetWorkspaceScale(), EMPHASIZED);
         WORKSPACE_WIDGET_SCALE.set(getWorkspace(), scale);
         HOTSEAT_WIDGET_SCALE.set(getHotseat(), scale);
+    }
+
+    public void setFolderBackdropVisible(boolean visible, boolean animate) {
+        float target = visible ? 1f : 0f;
+        if (!animate) {
+            mFolderProgress.cancelAnimation();
+            mFolderProgress.updateValue(target);
+            return;
+        }
+        if (mFolderProgress.isAnimatingToValue(target)
+                || mFolderProgress.isSettledOnValue(target)) {
+            return;
+        }
+        mWorkspace.setPivotToScaleWithSelf(mHotseat);
+        ObjectAnimator animator = mFolderProgress.animateToValue(target);
+        animator.setDuration(FOLDER_TRANSITION_DURATION_MS);
+        animator.setInterpolator(EMPHASIZED_DECELERATE);
+        animator.start();
+    }
+
+    protected void onFolderTransition(float progress) {
+        SCRIM_PROGRESS.setValue(getDragLayer().getFolderScrim(), progress * FOLDER_SCRIM_ALPHA);
+        applyFolderScale(progress);
+    }
+
+    public void setFolderScaleSuspended(boolean suspended) {
+        if (mFolderProgress.value > 0f) {
+            applyFolderScale(suspended ? 0f : mFolderProgress.value);
+        }
+    }
+
+    private void applyFolderScale(float progress) {
+        float scale = 1f - (1f - FOLDER_WORKSPACE_SCALE) * progress;
+        WORKSPACE_FOLDER_SCALE.set(getWorkspace(), scale);
+        HOTSEAT_FOLDER_SCALE.set(getHotseat(), scale);
     }
 
     public LauncherUiState getLauncherUiState() {

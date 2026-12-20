@@ -847,8 +847,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         // dropping. One resulting issue is that replaceFolderWithFinalItem() can be called twice.
         mDeleteFolderOnDropCompleted = false;
 
-        AnimatorSet animatorSet = getFolderAnimationManager()
-                .createAnimatorSet(/* isOpening */ true);
+        AnimatorSet animatorSet = createFolderAnimator(true);
 
         animatorSet.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -909,6 +908,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         // {@link AnimatorListener} before it so that {@link AnimatorListener#onAnimationStart} can
         // be called to register mCurrentAnimator, which will be used to cancel animator
         addAnimationStartListeners(animatorSet);
+        if (!isInAppDrawer()) {
+            mLauncherDelegate.setFolderBackdropVisible(true, true);
+        }
         // Because t=0 has the folder match the folder icon, we can skip the
         // first frame and have the same movement one frame earlier.
         Log.d("b/311077782", "Folder.animateOpen");
@@ -935,6 +937,13 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         return true;
     }
 
+    private AnimatorSet createFolderAnimator(boolean isOpening) {
+        mLauncherDelegate.setFolderScaleSuspended(true);
+        AnimatorSet animatorSet = getFolderAnimationManager().createAnimatorSet(isOpening);
+        mLauncherDelegate.setFolderScaleSuspended(false);
+        return animatorSet;
+    }
+
     private FolderAnimationCreator getFolderAnimationManager() {
         boolean shouldUseSpringMotion = Flags.enableLauncherIconShapes()
                 && Flags.enableExpressiveFolderExpansion()
@@ -943,9 +952,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         if (shouldUseSpringMotion) {
             ShapeDelegate shapeDelegate =
                     ThemeManager.INSTANCE.get(mActivityContext.asContext()).getFolderShape();
-            return new FolderAnimationSpringBuilderManager(
-                    this, shapeDelegate, mLauncherDelegate
-            );
+            return new FolderAnimationSpringBuilderManager(this, shapeDelegate);
         } else {
             return new FolderAnimationManager(this);
         }
@@ -972,6 +979,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     @Override
     protected void handleClose(boolean animate) {
         mIsOpen = false;
+        if (getOpen(mActivityContext) == null) {
+            mLauncherDelegate.setFolderBackdropVisible(false, animate);
+        }
         mContent.setCanAnnouncePageDescriptionForFolder(false);
 
         if (!animate && mCurrentAnimator != null && mCurrentAnimator.isRunning()) {
@@ -1049,8 +1059,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mContent.completePendingPageChanges();
         mContent.snapToPageImmediately(mContent.getDestinationPage());
 
-        AnimatorSet animatorSet = getFolderAnimationManager()
-                .createAnimatorSet(/* isOpening */ false);
+        AnimatorSet animatorSet = createFolderAnimator(false);
 
         animatorSet.addListener(new AnimatorListenerAdapter() {
             private boolean mWasCancelled;
@@ -1397,7 +1406,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         int width = getFolderWidth();
         int height = getFolderHeight();
 
+        mLauncherDelegate.setFolderScaleSuspended(true);
         parent.getDescendantRectRelativeToSelf(mFolderIcon, sTempRect);
+        mLauncherDelegate.setFolderScaleSuspended(false);
         int centerX = sTempRect.centerX();
         int centerY = sTempRect.centerY();
         int centeredLeft = centerX - width / 2;
