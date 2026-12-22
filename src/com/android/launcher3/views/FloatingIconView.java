@@ -63,6 +63,7 @@ import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
 import com.android.launcher3.ShortcutAndWidgetContainer;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.graphics.PreloadIconDelegate;
@@ -358,7 +359,8 @@ public class FloatingIconView extends FrameLayout implements
                         && fbd.isCreatedForTheme();
                 fullIcon = getFullDrawable(l, info, width, height, shouldThemeIcon);
             } else if (!(originalView instanceof BubbleTextView)) {
-                fullIcon = getFullDrawable(l, info, width, height, true /* shouldThemeIcon */);
+                fullIcon = getFullDrawable(l, info, width, height,
+                        IconSurface.forView(originalView).isThemed(l));
             }
 
             if (fullIcon != null) {

@@ -24,7 +24,6 @@ import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.EXIT_INDE
 import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
 import static com.android.launcher3.folder.FolderIcon.DROP_IN_ANIMATION_DURATION;
 import static com.android.launcher3.graphics.PreloadIconDelegate.newPendingIcon;
-import static com.android.launcher3.icons.BitmapInfo.FLAG_THEMED;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -1068,11 +1067,12 @@ public class PreviewItemManager {
 
     private void setDrawableInternal(
             PreviewItemDrawingParams p, ItemInfo item, boolean loadHighResIcon) {
+        int themeFlag = mIcon.getIconSurface().getThemeFlag(mContext);
         if (item instanceof WorkspaceItemInfo wii) {
             if (wii.shouldShowPendingIcon()) {
-                p.drawable = newPendingIcon(wii, mContext, FLAG_THEMED);
+                p.drawable = newPendingIcon(wii, mContext, themeFlag);
             } else {
-                p.drawable = wii.newIcon(mContext, FLAG_THEMED);
+                p.drawable = wii.newIcon(mContext, themeFlag);
             }
             p.drawable.setBounds(0, 0, mIconSize, mIconSize);
         } else if (item instanceof AppPairInfo api) {
@@ -1081,8 +1081,7 @@ public class PreviewItemManager {
             p.drawable = AppPairIconGraphic.composeDrawable(api, appPairParams);
             p.drawable.setBounds(0, 0, mIconSize, mIconSize);
         } else if (item instanceof ItemInfoWithIcon withIcon) {
-            p.drawable = withIcon.newIcon(mContext,
-                    ThemeManager.INSTANCE.get(mContext).isIconThemeEnabled() ? FLAG_THEMED : 0);
+            p.drawable = withIcon.newIcon(mContext, themeFlag);
             p.drawable.setBounds(0, 0, mIconSize, mIconSize);
         }
 

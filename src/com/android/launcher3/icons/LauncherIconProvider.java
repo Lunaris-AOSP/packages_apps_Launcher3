@@ -175,6 +175,8 @@ public class LauncherIconProvider extends IconProvider {
                 if (mThemeManager.isMonoThemeEnabled()) {
                     mThemeManager.setMonoThemeEnabled(false);
                     mThemeManager.setMonoThemeEnabled(true);
+                } else if (mThemeManager.isAnyIconThemeEnabled()) {
+                    AppReloader.get(mContext).reload();
                 } else {
                     AppReloader appReloader = AppReloader.get(mContext);
                     appReloader.reload(appReloader.withIconStyle(IconDatabase.VALUE_THEMED));

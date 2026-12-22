@@ -75,7 +75,10 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
 
     @Deprecated("Don't use shared preferences directly. Use other LauncherPref methods.")
     val backedUpPrefs: SharedPreferences
-        get() = migrateSearchBarBlurPreference(getSharedPrefs(GRID_NAME))
+        get() =
+            migrateDrawerThemedIconsPreference(
+                migrateSearchBarBlurPreference(getSharedPrefs(GRID_NAME))
+            )
 
     private fun migrateSearchBarBlurPreference(prefs: SharedPreferences): SharedPreferences {
         val legacyKey = "pref_compact_search_bar_blur"
@@ -85,6 +88,19 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
                 .putBoolean(key, prefs.getBoolean(legacyKey, true))
                 .remove(legacyKey)
                 .apply()
+        }
+        return prefs
+    }
+
+    private fun migrateDrawerThemedIconsPreference(prefs: SharedPreferences): SharedPreferences {
+        val legacyKey = "pref_allapps_icon_customization"
+        val key = DRAWER_THEMED_ICONS.sharedPrefKey
+        if (prefs.contains(legacyKey)) {
+            val editor = prefs.edit().remove(legacyKey)
+            if (!prefs.contains(key) && !prefs.getBoolean(legacyKey, true)) {
+                editor.putString(key, DRAWER_THEMED_ICONS_OFF)
+            }
+            editor.apply()
         }
         return prefs
     }
@@ -110,6 +126,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         val sp = getSharedPrefs(item)
         if (item == SEARCH_BAR_BLUR) {
             migrateSearchBarBlurPreference(sp)
+        } else if (item == DRAWER_THEMED_ICONS) {
+            migrateDrawerThemedIconsPreference(sp)
         }
         return when {
             item.type == String::class.java -> sp.getString(item.sharedPrefKey, default as? String)
@@ -279,7 +297,12 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val WORKSPACE_LOCK = backedUpItem("pref_workspace_lock", false)
         @JvmField val ALL_APPS_DARK_TEXT = backedUpItem("pref_all_apps_dark_text", false)
         @JvmField val ALL_APPS_SEARCH_PLACEMENT = backedUpItem("pref_allapps_search_placement", "top")
-        @JvmField val ALLAPPS_ICON_CUSTOMIZATION = backedUpItem("pref_allapps_icon_customization", true)
+        const val DRAWER_THEMED_ICONS_SAME = "same"
+        const val DRAWER_THEMED_ICONS_ON = "on"
+        const val DRAWER_THEMED_ICONS_OFF = "off"
+        @JvmField
+        val DRAWER_THEMED_ICONS =
+            backedUpItem("pref_drawer_themed_icons", DRAWER_THEMED_ICONS_SAME)
         @JvmField val ALLOW_WALLPAPER_ZOOMING = backedUpItem("pref_allow_wallpaper_zooming", true)
         @JvmField val ALTERNATIVE_WALLPAPER_ZOOMING = backedUpItem("pref_alternative_wallpaper_zooming", true)
         @JvmField val APP_DRAWER_CUSTOM_COLOR_ENABLED = backedUpItem("pref_app_drawer_custom_color_enabled", false)

@@ -24,7 +24,6 @@ import static com.android.launcher3.BubbleTextView.RunningAppState.MINIMIZED;
 import static com.android.launcher3.BubbleTextView.RunningAppState.RUNNING;
 import static com.android.launcher3.Flags.enableContrastTiles;
 import static com.android.launcher3.Flags.enableScalabilityForDesktopExperience;
-import static com.android.launcher3.LauncherPrefs.ALLAPPS_ICON_CUSTOMIZATION;
 import static com.android.launcher3.LauncherPrefs.SHOW_DESKTOP_LABELS;
 import static com.android.launcher3.LauncherPrefs.SHOW_DRAWER_LABELS;
 import static com.android.launcher3.graphics.PreloadIconDelegate.extractPreloadDelegate;
@@ -95,6 +94,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.android.launcher3.accessibility.BaseAccessibilityDelegate;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.dot.DotInfo;
 import com.android.launcher3.dot.NotificationBadgeCounter;
 import com.android.launcher3.dot.NotificationDotAvatarCache;
@@ -294,7 +294,6 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
     private boolean mShouldShowLabel;
     private boolean mIsAppNameHidden;
-    private boolean mThemeAllAppsIcons;
 
     private CancellableTask mIconLoadRequest;
 
@@ -360,7 +359,6 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                     mDeviceProfile.getAllAppsProfile().getIconDrawablePaddingPx());
             defaultIconSize = mDeviceProfile.getAllAppsProfile().getIconSizePx();
             mShouldShowLabel = SHOW_DRAWER_LABELS.get(context);
-            mThemeAllAppsIcons = ALLAPPS_ICON_CUSTOMIZATION.get(context);
         } else if (mDisplay == DISPLAY_FOLDER) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
                     mDeviceProfile.getFolderProfile().getChildTextSizePx());
@@ -786,9 +784,15 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     }
 
     protected boolean shouldUseTheme() {
-        return mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
-                || mDisplay == DISPLAY_TASKBAR
-                || (mThemeAllAppsIcons && displayIsAppDrawer());
+        return (mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
+                || mDisplay == DISPLAY_TASKBAR || displayIsAppDrawer())
+                && getIconSurface().isThemed(getContext());
+    }
+
+    @NonNull
+    public IconSurface getIconSurface() {
+        return displayIsAppDrawer() || isDisplaySearchResult()
+                ? IconSurface.DRAWER : IconSurface.HOME;
     }
 
     /**
@@ -1329,7 +1333,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             return (info.resolveIconCreationFlags(getContext(),
                     getIconCreationFlagsForInfo(info)) & FLAG_THEMED) != 0;
         }
-        return shouldUseTheme() && ThemeManager.INSTANCE.get(getContext()).isIconThemeEnabled();
+        return shouldUseTheme();
     }
 
     private int[] getMonetColors() {

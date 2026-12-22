@@ -346,8 +346,7 @@ public abstract class ItemInfoWithIcon extends ItemInfo {
     @DrawableCreationFlags
     public int resolveIconCreationFlags(Context context,
             @DrawableCreationFlags int creationFlags) {
-        boolean useTheme = (creationFlags & FLAG_THEMED) != 0
-                && ThemeManager.INSTANCE.get(context).isIconThemeEnabled();
+        boolean useTheme = (creationFlags & FLAG_THEMED) != 0;
         if (itemType == ITEM_TYPE_APPLICATION && getTargetComponent() != null) {
             useTheme = IconDatabase.shouldUseThemedIcon(context,
                     new ComponentKey(getTargetComponent(), user), useTheme);

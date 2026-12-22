@@ -64,10 +64,6 @@
     <!-- Settings message explaining when the -1 screen is available on an RTL device. [CHAR LIMIT=100] -->
     <string name="msg_minus_one_on_right">When you swipe left from main home screen</string>
 
-    <!-- All apps icon customizations -->
-    <string name="pref_icon_customization_title">Use icon customizations in drawer</string>
-    <string name="pref_icon_customization_summary">Follow icon customizations used on home screen</string>
-
     <!-- Pause apps shortcut -->
     <string name="pause">Pause</string>
     <string name="pause_apps_dialog_title">Pause %1$s?</string>
@@ -505,6 +501,15 @@
     <string name="app_info_icon_style_themed">Themed</string>
     <string name="icon_pack_add">Install more</string>
     <string name="icon_pack_no_market">There\'s no available app store</string>
+
+    <!-- Home screen and app drawer icons -->
+    <string name="icon_surface_themed_title">Themed icons</string>
+    <string name="icon_surface_themed_home_summary">Home screen, dock, folders, taskbar and recents</string>
+    <string name="icon_surface_same_as_home">Same as home screen</string>
+    <string name="icon_surface_themed_on">On</string>
+    <string name="icon_surface_themed_off">Off</string>
+    <string name="icon_shape_size_category_title">Shape and size</string>
+    <string name="icon_notifications_category_title">Notifications</string>
 
     <!-- App drawer categories -->
     <string name="others_category_label">Others</string>

@@ -46,10 +46,11 @@ public final class PerAppIconThemeController implements IconThemeController {
     @Nullable
     private IconThemeController getController(@Nullable SourceHint sourceHint) {
         if (sourceHint == null) {
-            return mThemeManager.getThemeController();
+            return mThemeManager.isAnyIconThemeEnabled()
+                    ? getThemedController(mThemeManager) : null;
         }
         return IconDatabase.shouldUseThemedIcon(mContext, sourceHint.getKey(),
-                mThemeManager.isIconThemeEnabled())
+                mThemeManager.isAnyIconThemeEnabled())
                 ? getThemedController(mThemeManager) : null;
     }
 

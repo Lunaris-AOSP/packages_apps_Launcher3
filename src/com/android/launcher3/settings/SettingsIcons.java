@@ -39,6 +39,7 @@ import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceScreen;
+import androidx.preference.TwoStatePreference;
 
 import com.android.launcher3.BuildConfig;
 import com.android.launcher3.Flags;
@@ -62,6 +63,7 @@ import com.android.launcher3.util.SettingsCache;
  */
 public class SettingsIcons extends ComposeSettingsActivity {
 
+    private static final String NOTIFICATIONS_CATEGORY_KEY = "pref_icon_notifications_category";
     private static final String NOTIFICATION_DOTS_PREFERENCE_KEY = "pref_icon_badging";
     private static final String NOTIFICATION_BADGE_COUNT_KEY = "pref_notification_badge_count";
     private static final String NOTIFICATION_DOT_AVATAR_KEY = "pref_notification_dot_avatar";
@@ -70,6 +72,7 @@ public class SettingsIcons extends ComposeSettingsActivity {
     private static final String NOTIFICATION_DOT_BLOCK_LIST_KEY = "pref_notification_dot_block_list";
     private static final String ICON_SHAPE_PREFERENCE_KEY = "pref_icon_shape";
     private static final String FOLDER_SHAPE_PREFERENCE_KEY = "pref_folder_shape";
+    private static final String HOME_THEMED_ICONS_PREFERENCE_KEY = "pref_home_themed_icons";
 
     public static final String EXTRA_FRAGMENT_ARGS = ":settings:fragment_args";
 
@@ -224,6 +227,7 @@ public class SettingsIcons extends ComposeSettingsActivity {
          */
         protected boolean initPreference(Preference preference) {
             switch (preference.getKey()) {
+                case NOTIFICATIONS_CATEGORY_KEY:
                 case NOTIFICATION_DOTS_PREFERENCE_KEY:
                 case NOTIFICATION_BADGE_COUNT_KEY:
                 case NOTIFICATION_DOT_AVATAR_KEY:
@@ -237,6 +241,9 @@ public class SettingsIcons extends ComposeSettingsActivity {
                     return true;
                 case IconDatabase.KEY_ICON_PACK:
                     setupIconPackPreference(preference);
+                    return true;
+                case HOME_THEMED_ICONS_PREFERENCE_KEY:
+                    setupHomeThemedIconsPreference((TwoStatePreference) preference);
                     return true;
                 case ICON_SHAPE_PREFERENCE_KEY:
                     setupShapePreference(preference, ShapeTarget.ICON);
@@ -309,6 +316,15 @@ public class SettingsIcons extends ComposeSettingsActivity {
             });
         }
 
+        private void setupHomeThemedIconsPreference(TwoStatePreference preference) {
+            ThemeManager themeManager = ThemeManager.INSTANCE.get(getContext());
+            preference.setChecked(themeManager.isIconThemeEnabled());
+            preference.setOnPreferenceChangeListener((p, newValue) -> {
+                themeManager.setMonoThemeEnabled((Boolean) newValue);
+                return true;
+            });
+        }
+
         private void setupNotificationDotBlocklistPreference(Preference preference) {
             Context context = getContext();
             if (context == null) {
@@ -342,7 +358,7 @@ public class SettingsIcons extends ComposeSettingsActivity {
         }
 
         private void setupThemedIconsSwitch(Preference preference) {
-            ((androidx.preference.TwoStatePreference) preference)
+            ((TwoStatePreference) preference)
                     .setChecked(ThemedIconSettings.isThemedIconsEnabled(getContext()));
             preference.setOnPreferenceChangeListener((p, newValue) -> {
                 Settings.Secure.putInt(getContext().getContentResolver(),

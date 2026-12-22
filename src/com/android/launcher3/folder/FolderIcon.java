@@ -75,6 +75,7 @@ import com.android.launcher3.Utilities;
 import com.android.launcher3.Workspace;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.dot.FolderDotInfo;
 import com.android.launcher3.dragndrop.BaseItemDragListener;
 import com.android.launcher3.dragndrop.DragLayer;
@@ -766,6 +767,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             setVisibility(INVISIBLE);
         }
 
+        @NonNull
+        @Override
+        public IconSurface getIconSurface() {
+            return FolderIcon.this.getIconSurface();
+        }
+
         void prepare(ItemInfo item, RectF bounds, boolean hidePreviewItem) {
             resetLaunchSource();
 
@@ -1344,7 +1351,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         int saveCount = canvas.save();
         canvas.clipPath(mThumbnailClipPath);
         if (mCoverColors == null) {
-            mCoverColors = FolderCover.Colors.resolve(getContext());
+            mCoverColors = FolderCover.Colors.resolve(getContext(), getIconSurface());
         }
         int folderColor = cover.getUseFolderBackground() && canvas.isHardwareAccelerated()
                 && mPreviewBlurDrawn
@@ -1612,6 +1619,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     public boolean isInAppDrawer() {
         return mInfo != null && mInfo.container == ItemInfo.NO_ID;
+    }
+
+    @NonNull
+    public IconSurface getIconSurface() {
+        return isInAppDrawer() ? IconSurface.DRAWER : IconSurface.HOME;
     }
 
     public void onFolderClose(int currentPage) {

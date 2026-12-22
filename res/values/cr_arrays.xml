@@ -206,6 +206,18 @@
         <item>split_screen</item>
     </string-array>
 
+    <string-array name="drawer_themed_icons_entries">
+        <item>@string/icon_surface_same_as_home</item>
+        <item>@string/icon_surface_themed_on</item>
+        <item>@string/icon_surface_themed_off</item>
+    </string-array>
+
+    <string-array name="drawer_themed_icons_values" translatable="false">
+        <item>same</item>
+        <item>on</item>
+        <item>off</item>
+    </string-array>
+
     <string-array name="themed_icon_color_preset_entries">
         <item>@string/themed_icon_color_preset_axicons</item>
         <item>@string/themed_icon_color_preset_aosp</item>

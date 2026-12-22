@@ -63,6 +63,7 @@ import com.android.app.animation.Interpolators;
 import com.android.launcher3.Flags;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.icons.FastBitmapDrawable;
 import com.android.launcher3.icons.IconNormalizer;
@@ -273,7 +274,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
             int h = mHeight;
             Pair<AdaptiveIconDrawable, Drawable> fullDrawable = Utilities.getFullDrawable(
                     mActivity, info, w, h,
-                    themeManager.isIconThemeEnabled());
+                    IconSurface.forItem(info).isThemed(getContext()));
             if (fullDrawable != null && fullDrawable.first != null) {
                 AdaptiveIconDrawable adaptiveIcon = fullDrawable.first;
                 int blurMargin = (int) mActivity.getResources()
