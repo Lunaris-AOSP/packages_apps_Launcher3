@@ -518,6 +518,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     public void applyFromWorkspaceItem(WorkspaceItemInfo info) {
         setItemInfo(info);
         applyIconAndLabel(info);
+        if (!hasSurfaceIcon(info)) {
+            verifyHighRes();
+        }
 
         applyDotState(info, false /* animate */);
         setDownloadStateContentDescription(info, info.getProgressLevel());
@@ -2656,6 +2659,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
     }
 
+    private boolean hasSurfaceIcon(ItemInfoWithIcon info) {
+        return IconSurface.forItem(info).isIconLoadedFor(getContext(), info);
+    }
+
     /**
      * Verifies that the current icon is high-res otherwise posts a request to load the icon.
      */
@@ -2665,9 +2672,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
         boolean useTheme = (info.resolveIconCreationFlags(getContext(),
                 getIconCreationFlagsForInfo(info)) & FLAG_THEMED) != 0;
-        CacheLookupFlag expectedFlag = DEFAULT_LOOKUP_FLAG.withThemeIcon(useTheme);
-        if (!info.getMatchingLookupFlag().isVisuallyLessThan(expectedFlag)
-                || (mIcon != null && mIcon.isThemed() && useTheme)) {
+        boolean hasSurfaceIcon = hasSurfaceIcon(info);
+        CacheLookupFlag expectedFlag =
+                DEFAULT_LOOKUP_FLAG.withThemeIcon(useTheme || !hasSurfaceIcon);
+        if (hasSurfaceIcon && (!info.getMatchingLookupFlag().isVisuallyLessThan(expectedFlag)
+                || (mIcon != null && mIcon.isThemed() && useTheme))) {
             return;
         }
         if (mIconLoadRequest != null) {

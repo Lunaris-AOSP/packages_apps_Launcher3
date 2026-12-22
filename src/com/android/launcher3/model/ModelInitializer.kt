@@ -169,6 +169,7 @@ constructor(
         fun refreshAndReloadLauncher() {
             iconPool.clear()
             iconCache.updateIconParams(idp.fillResIconDpi, idp.iconBitmapSize)
+            iconCache.refreshDrawerCache()
             model.forceReload()
         }
 

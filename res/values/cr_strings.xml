@@ -495,6 +495,7 @@
 
     <!-- Icon pack -->
     <string name="icon_pack_title">Icon pack</string>
+    <string name="icon_pack_drawer_title">App drawer icon pack</string>
     <string name="icon_pack_default_label">Default</string>
     <string name="app_info_icon_style_title">Icon style</string>
     <string name="app_info_icon_style_global">Use launcher setting</string>

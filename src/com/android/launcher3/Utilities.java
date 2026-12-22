@@ -93,6 +93,7 @@ import androidx.annotation.WorkerThread;
 import androidx.core.graphics.ColorUtils;
 
 import com.android.launcher3.R;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.deviceprofile.DeviceProperties;
 import com.android.launcher3.dragndrop.FolderAdaptiveIcon;
 import com.android.launcher3.graphics.ThemeManager;
@@ -744,7 +745,10 @@ public final class Utilities {
             if (info instanceof ItemInfoWithIcon && info.container == CONTAINER_PRIVATESPACE) {
                 mainIcon = ((ItemInfoWithIcon) info).bitmap.getBadgeDrawable(context, useTheme);
             } else {
-                mainIcon = appState.getIconCache().getFullResIcon(activityInfo.getActivityInfo());
+                mainIcon = appState.getIconCache().getFullResIcon(
+                        activityInfo.getActivityInfo(),
+                        info instanceof ItemInfoWithIcon iiwi
+                                ? iiwi.iconSurface : IconSurface.HOME);
             }
         } else if (info.itemType == LauncherSettings.Favorites.ITEM_TYPE_DEEP_SHORTCUT) {
             List<ShortcutInfo> siList = ShortcutKey.fromItemInfo(info)

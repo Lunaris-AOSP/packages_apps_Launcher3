@@ -41,6 +41,10 @@
         android:key="pref_drawer_icons_category"
         android:title="@string/app_drawer_category_title">
 
+        <Preference
+            android:key="pref_drawer_icon_pack"
+            android:title="@string/icon_pack_title" />
+
         <ListPreference
             android:key="pref_drawer_themed_icons"
             android:title="@string/icon_surface_themed_title"

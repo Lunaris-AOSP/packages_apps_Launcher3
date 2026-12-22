@@ -22,6 +22,7 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import androidx.annotation.Nullable;
 
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.graphics.theme.MonoIconThemeFactory;
 import com.android.launcher3.icons.mono.MonoThemedBitmap;
@@ -31,10 +32,19 @@ public final class PerAppIconThemeController implements IconThemeController {
 
     private final Context mContext;
     private final ThemeManager mThemeManager;
+    private final IconSurface mSurface;
 
-    public PerAppIconThemeController(Context context, ThemeManager themeManager) {
+    public PerAppIconThemeController(Context context, ThemeManager themeManager,
+            IconSurface surface) {
         mContext = context;
         mThemeManager = themeManager;
+        mSurface = surface;
+    }
+
+    private boolean isThemeEnabled() {
+        return IconDatabase.isDrawerPackSeparate(mContext)
+                ? mThemeManager.isIconThemeEnabled(mSurface)
+                : mThemeManager.isAnyIconThemeEnabled();
     }
 
     public static IconThemeController getThemedController(ThemeManager themeManager) {
@@ -46,11 +56,10 @@ public final class PerAppIconThemeController implements IconThemeController {
     @Nullable
     private IconThemeController getController(@Nullable SourceHint sourceHint) {
         if (sourceHint == null) {
-            return mThemeManager.isAnyIconThemeEnabled()
-                    ? getThemedController(mThemeManager) : null;
+            return isThemeEnabled() ? getThemedController(mThemeManager) : null;
         }
-        return IconDatabase.shouldUseThemedIcon(mContext, sourceHint.getKey(),
-                mThemeManager.isAnyIconThemeEnabled())
+        return IconDatabase.shouldUseThemedIcon(mContext, sourceHint.getKey(), mSurface,
+                isThemeEnabled())
                 ? getThemedController(mThemeManager) : null;
     }
 

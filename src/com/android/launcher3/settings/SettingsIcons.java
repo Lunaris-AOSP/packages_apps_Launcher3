@@ -48,6 +48,7 @@ import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.icons.ThemedIconSettings;
 import com.android.launcher3.settings.preferences.ColorPreference;
 import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
@@ -216,6 +217,7 @@ public class SettingsIcons extends ComposeSettingsActivity {
             }
             switch (key) {
                 case IconDatabase.KEY_ICON_PACK:
+                case IconDatabase.KEY_DRAWER_ICON_PACK:
                     updatePreferences();
                     break;
             }
@@ -240,7 +242,10 @@ public class SettingsIcons extends ComposeSettingsActivity {
                     setupNotificationDotBlocklistPreference(preference);
                     return true;
                 case IconDatabase.KEY_ICON_PACK:
-                    setupIconPackPreference(preference);
+                    setupIconPackPreference(preference, IconSurface.HOME);
+                    return true;
+                case IconDatabase.KEY_DRAWER_ICON_PACK:
+                    setupIconPackPreference(preference, IconSurface.DRAWER);
                     return true;
                 case HOME_THEMED_ICONS_PREFERENCE_KEY:
                     setupHomeThemedIconsPreference((TwoStatePreference) preference);
@@ -307,11 +312,12 @@ public class SettingsIcons extends ComposeSettingsActivity {
             }
         }
 
-        private void setupIconPackPreference(Preference preference) {
-            final String pkgLabel = IconDatabase.getGlobalLabel(getContext());
-            preference.setSummary(pkgLabel);
+        private void setupIconPackPreference(Preference preference, IconSurface surface) {
+            preference.setSummary(surface == IconSurface.DRAWER
+                    ? IconDatabase.getDrawerLabel(getContext())
+                    : IconDatabase.getGlobalLabel(getContext()));
             preference.setOnPreferenceClickListener(p -> {
-                startActivity(new Intent(getContext(), IconPackSettingsActivity.class));
+                startActivity(IconPackSettingsActivity.createIntent(getContext(), surface));
                 return true;
             });
         }
@@ -345,7 +351,10 @@ public class SettingsIcons extends ComposeSettingsActivity {
         private void setupShapePreference(Preference preference, ShapeTarget target) {
             Context context = getContext();
             boolean blockedByIconPack = target == ShapeTarget.ICON
-                    && !IconDatabase.VALUE_DEFAULT.equals(IconDatabase.getGlobal(context))
+                    && !IconDatabase.VALUE_DEFAULT.equals(
+                            IconDatabase.getPack(context, IconSurface.HOME))
+                    && !IconDatabase.VALUE_DEFAULT.equals(
+                            IconDatabase.getPack(context, IconSurface.DRAWER))
                     && !LauncherPrefs.get(context).get(ThemeManager.PREF_RESHAPE_PACK_ICONS);
             preference.setEnabled(!blockedByIconPack);
             preference.setSummary(blockedByIconPack

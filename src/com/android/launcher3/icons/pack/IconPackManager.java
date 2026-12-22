@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Set;
 
 import com.android.launcher3.customization.IconDatabase;
+import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.util.AppReloader;
 
 public class IconPackManager extends BroadcastReceiver {
@@ -149,6 +150,13 @@ public class IconPackManager extends BroadcastReceiver {
             Log.e(TAG, "Resetting global icon pack because provider " + global + " was removed");
             IconDatabase.resetGlobal(mContext);
         }
+
+        String drawer = IconDatabase.getSelection(mContext, IconSurface.DRAWER);
+        if (!drawer.isEmpty() && !IconDatabase.VALUE_SAME_AS_HOME.equals(drawer)
+                && !mProviders.containsKey(drawer)) {
+            Log.e(TAG, "Resetting drawer icon pack because provider " + drawer + " was removed");
+            IconDatabase.resetDrawer(mContext);
+        }
     }
 
     public synchronized Map<String, CharSequence> getProviderNames() {
@@ -169,8 +177,8 @@ public class IconPackManager extends BroadcastReceiver {
         }
     }
 
-    public synchronized boolean supportsThemedIcon(ComponentKey key) {
-        String packPackage = IconDatabase.getByComponent(mContext, key);
+    public synchronized boolean supportsThemedIcon(ComponentKey key, IconSurface surface) {
+        String packPackage = IconDatabase.getByComponent(mContext, key, surface);
         IconPack pack = mProviders.get(packPackage);
         if (pack == null) return false;
         PackageManager pm = mContext.getPackageManager();
@@ -238,8 +246,8 @@ public class IconPackManager extends BroadcastReceiver {
      * @param key Component for which an icon should be extracted.
      * @return Resolver that loads the icon, or null if there is no resolution strategy.
      */
-    public synchronized IconResolver resolve(ComponentKey key) {
-        String packPackage = IconDatabase.getByComponent(mContext, key);
+    public synchronized IconResolver resolve(ComponentKey key, IconSurface surface) {
+        String packPackage = IconDatabase.getByComponent(mContext, key, surface);
         IconPack pack = mProviders.get(packPackage);
         if (pack != null) {
             // The icon provider package is available.

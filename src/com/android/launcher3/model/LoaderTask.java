@@ -333,6 +333,18 @@ public class LoaderTask implements Runnable {
                 mModel::onPackageIconsUpdated);
         logASplit("update AllApps icon cache finished");
 
+        IconCache drawerIconCache = mIconCache.getDrawerCache();
+        if (drawerIconCache != null) {
+            verifyNotStopped();
+            IconCacheUpdateHandler drawerUpdateHandler = drawerIconCache.getUpdateHandler();
+            setIgnorePackages(drawerUpdateHandler);
+            drawerUpdateHandler.updateIcons(allActivityList,
+                    LauncherActivityCachingLogic.INSTANCE,
+                    mModel::onPackageIconsUpdated);
+            drawerUpdateHandler.finish();
+            logASplit("update drawer icon cache finished");
+        }
+
         verifyNotStopped();
         logASplit("saving all shortcuts in icon cache");
         updateHandler.updateIcons(allShortcuts, CacheableShortcutCachingLogic.INSTANCE,
@@ -675,7 +687,7 @@ public class LoaderTask implements Runnable {
             if (Flags.restoreArchivedAppIconsFromDb()) {
                 for (IconRequestInfo<AppInfo> iconRequestInfo : allAppsItemRequestInfos) {
                     AppInfo appInfo = iconRequestInfo.itemInfo;
-                    if (mIconCache.isDefaultIcon(appInfo.bitmap, appInfo.user)) {
+                    if (mIconCache.isDefaultIcon(appInfo)) {
                         logASplit("LoadAllAppsIconsInBulk: default icon found for "
                                 + appInfo.getTargetComponent()
                                 + ", will attempt to load from iconBlob: "
