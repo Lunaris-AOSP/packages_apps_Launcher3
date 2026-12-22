@@ -46,6 +46,7 @@ import androidx.annotation.Nullable;
 
 import com.android.app.animation.Interpolators;
 import com.android.launcher3.AbstractFloatingView;
+import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.DropTargetBar;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
@@ -323,6 +324,9 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
         }
 
         dragView.setDropTarget(child);
+        if (child instanceof BubbleTextView icon) {
+            dragView.setDropIcon(icon.getIconSurface(), icon::getLoadedIcon);
+        }
         child.setVisibility(INVISIBLE);
         Runnable onCompleteRunnable = () -> child.setVisibility(VISIBLE);
         animateViewIntoPosition(dragView, toX, toY, 1, toScale, toScale,
@@ -404,6 +408,7 @@ public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverla
             xMotion.setEvaluator(evaluator);
         }
         anim.add(xMotion, interpolator, SpringProperty.DEFAULT);
+        view.addDropIconFade(anim);
         if (onCompleteRunnable != null) {
             anim.addListener(forEndCallback(onCompleteRunnable));
         }

@@ -575,6 +575,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 finalScale *= containerScale;
             }
 
+            animateView.setDropIcon(getIconSurface(),
+                    () -> mPreviewItemManager.getLoadedIcon(item));
             dragLayer.animateView(animateView, to, target.alpha,
                     finalScale, finalScale, DROP_IN_ANIMATION_DURATION,
                     Interpolators.DECELERATE_2,

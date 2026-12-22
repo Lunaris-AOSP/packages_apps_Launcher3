@@ -63,6 +63,7 @@ import com.android.app.animation.Interpolators;
 import com.android.launcher3.Flags;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.anim.PendingAnimation;
 import com.android.launcher3.customization.IconSurface;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.icons.FastBitmapDrawable;
@@ -71,6 +72,8 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.BaseDragLayer;
+
+import java.util.function.Supplier;
 
 /** A custom view for rendering an icon, folder, shortcut or widget during drag-n-drop. */
 public abstract class DragView<T extends Context & ActivityContext> extends FrameLayout {
@@ -122,6 +125,12 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     private Path mScaledMaskPath;
     private Drawable mBadge;
     private int mItemType;
+
+    private IconSurface mIconSurface = IconSurface.HOME;
+    @Nullable private Supplier<FastBitmapDrawable> mDropIconSupplier;
+    @Nullable private Drawable mDropIcon;
+    private float mDropIconFadeStart;
+    private float mDropIconProgress;
 
     public DragView(T launcher, Drawable drawable, int registrationX,
             int registrationY, final float initialScale, final float scaleOnDrop,
@@ -247,6 +256,34 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
         return mDropRotation;
     }
 
+    public void setDropIcon(IconSurface surface, Supplier<FastBitmapDrawable> iconSupplier) {
+        mDropIconSupplier = mIconSurface != surface && IconSurface.hasSeparateIcons(getContext())
+                ? iconSupplier : null;
+    }
+
+    public void addDropIconFade(PendingAnimation anim) {
+        if (mDropIconSupplier != null) {
+            anim.addOnFrameListener(a -> updateDropIcon(a.getAnimatedFraction()));
+        }
+    }
+
+    private void updateDropIcon(float fraction) {
+        if (mDropIcon == null) {
+            FastBitmapDrawable icon =
+                    mDropIconSupplier == null ? null : mDropIconSupplier.get();
+            if (icon == null) {
+                return;
+            }
+            int inset = mBlurSizeOutline / 2;
+            mDropIcon = icon.getConstantState().newDrawable();
+            mDropIcon.setBounds(inset, inset, mWidth - inset, mHeight - inset);
+            mDropIconFadeStart = fraction;
+        }
+        mDropIconProgress = mDropIconFadeStart >= 1 ? 1 : Utilities.boundToRange(
+                (fraction - mDropIconFadeStart) / (1 - mDropIconFadeStart), 0f, 1f);
+        invalidate();
+    }
+
     /** Callback invoked when the scale animation ends. */
     public void setOnScaleAnimEndCallback(Runnable callback) {
         mOnScaleAnimEndCallback = callback;
@@ -264,6 +301,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     @TargetApi(Build.VERSION_CODES.O)
     public void setItemInfo(final ItemInfo info) {
         mItemType = info.itemType;
+        mIconSurface = IconSurface.forItem(info);
         if (info.spanX > 1 || info.spanY > 1) {
             return;
         }
@@ -274,7 +312,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
             int h = mHeight;
             Pair<AdaptiveIconDrawable, Drawable> fullDrawable = Utilities.getFullDrawable(
                     mActivity, info, w, h,
-                    IconSurface.forItem(info).isThemed(getContext()));
+                    mIconSurface.isThemed(getContext()));
             if (fullDrawable != null && fullDrawable.first != null) {
                 AdaptiveIconDrawable adaptiveIcon = fullDrawable.first;
                 int blurMargin = (int) mActivity.getResources()
@@ -375,6 +413,21 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
 
     @Override
     public void draw(Canvas canvas) {
+        if (mDropIcon == null || mDropIconProgress <= 0.5f) {
+            drawDragContent(canvas);
+        } else {
+            int saveCount = canvas.saveLayerAlpha(0, 0, mWidth, mHeight,
+                    Math.round(510 * (1 - mDropIconProgress)));
+            drawDragContent(canvas);
+            canvas.restoreToCount(saveCount);
+        }
+        if (mDropIcon != null) {
+            mDropIcon.setAlpha(Math.round(255 * Math.min(1f, 2 * mDropIconProgress)));
+            mDropIcon.draw(canvas);
+        }
+    }
+
+    private void drawDragContent(Canvas canvas) {
         super.draw(canvas);
 
         // Draw after the content

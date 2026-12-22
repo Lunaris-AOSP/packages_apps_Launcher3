@@ -62,6 +62,7 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.icons.FastBitmapDrawable;
 import com.android.launcher3.views.ActivityContext;
 
 import java.util.ArrayList;
@@ -499,6 +500,21 @@ public class PreviewItemManager {
         for (FolderPreviewLayout.ItemPlacement placement : snapshot.getItems()) {
             if (placement.getItem() == item) {
                 return placement;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    FastBitmapDrawable getLoadedIcon(ItemInfo item) {
+        if (!(item instanceof ItemInfoWithIcon info)
+                || !IconSurface.forItem(info).isIconLoadedFor(mContext, info)) {
+            return null;
+        }
+        for (PreviewItemDrawingParams params : mFirstPageParams) {
+            if (params.item == item && params.drawable instanceof FastBitmapDrawable icon
+                    && icon.isSameInfo(info.bitmap)) {
+                return icon;
             }
         }
         return null;
@@ -1069,6 +1085,8 @@ public class PreviewItemManager {
     private void setDrawableInternal(
             PreviewItemDrawingParams p, ItemInfo item, boolean loadHighResIcon) {
         int themeFlag = mIcon.getIconSurface().getThemeFlag(mContext);
+        boolean hasSurfaceIcon = !(item instanceof ItemInfoWithIcon iconInfo)
+                || IconSurface.forItem(iconInfo).isIconLoadedFor(mContext, iconInfo);
         if (item instanceof WorkspaceItemInfo wii) {
             if (wii.shouldShowPendingIcon()) {
                 p.drawable = newPendingIcon(wii, mContext, themeFlag);
@@ -1094,7 +1112,7 @@ public class PreviewItemManager {
         // Verify high res
         if (item instanceof ItemInfoWithIcon info
                 && (info.getMatchingLookupFlag().isVisuallyLessThan(DESKTOP_ICON_FLAG)
-                || !IconSurface.forItem(info).isIconLoadedFor(mContext, info))) {
+                || !hasSurfaceIcon)) {
             if (loadHighResIcon) {
                 LauncherAppState.getInstance(mContext).getIconCache().updateIconInBackground(
                         newInfo -> {

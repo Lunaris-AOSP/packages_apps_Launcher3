@@ -98,6 +98,12 @@ public class LauncherIconProvider extends IconProvider {
         return IconSurface.HOME;
     }
 
+    public String getIconSource() {
+        return IconDatabase.getPack(mContext, getSurface())
+                + "," + LauncherPrefs.get(mContext).get(ThemeManager.PREF_RESHAPE_PACK_ICONS)
+                + "," + getSurface().needsThemedBitmaps(mContext, mThemeManager);
+    }
+
     private Map<String, ThemeData> getThemedIconMap() {
         if (mThemedIconMap != null) {
             return mThemedIconMap;

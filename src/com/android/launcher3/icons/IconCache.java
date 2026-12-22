@@ -130,6 +130,7 @@ public class IconCache extends BaseIconCache {
     private final Object mDrawerCacheLock = new Object();
     @Nullable
     private IconCache mDrawerCache;
+    private String mIconSource;
 
     private final SparseArray<BitmapInfo> mWidgetCategoryBitmapInfos;
 
@@ -178,6 +179,18 @@ public class IconCache extends BaseIconCache {
 
         mCancelledTask = new CancellableTask(() -> null, MAIN_EXECUTOR, c -> { });
         mCancelledTask.cancel();
+        mIconSource = getIconSource();
+    }
+
+    private String getIconSource() {
+        return mIdp.fillResIconDpi + "," + mIdp.iconBitmapSize
+                + "," + mThirdPartyIconProvider.getIconSource();
+    }
+
+    private boolean updateIconSource() {
+        String oldSource = mIconSource;
+        mIconSource = getIconSource();
+        return !mIconSource.equals(oldSource);
     }
 
     @Nullable
@@ -202,8 +215,25 @@ public class IconCache extends BaseIconCache {
         return IconSurface.forItem(info) == IconSurface.DRAWER ? getDrawerCache() : null;
     }
 
-    public void refreshDrawerCache() {
+    public void refreshIcons(boolean themeChanged) {
+        IconCache oldDrawerCache;
+        synchronized (mDrawerCacheLock) {
+            oldDrawerCache = mDrawerCache;
+        }
         IconCache drawerCache = getDrawerCache();
+        boolean homeChanged = updateIconSource();
+        boolean drawerChanged = drawerCache != oldDrawerCache
+                || (drawerCache != null && drawerCache.updateIconSource());
+        boolean refreshAll = themeChanged || homeChanged == drawerChanged;
+        if (refreshAll || homeChanged) {
+            updateIconParams(mIdp.fillResIconDpi, mIdp.iconBitmapSize);
+        }
+        if (refreshAll || drawerChanged) {
+            refreshDrawerCache(drawerCache);
+        }
+    }
+
+    private void refreshDrawerCache(@Nullable IconCache drawerCache) {
         if (drawerCache != null) {
             drawerCache.updateIconParams(mIdp.fillResIconDpi, mIdp.iconBitmapSize);
             return;

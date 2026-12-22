@@ -42,9 +42,7 @@ public final class PerAppIconThemeController implements IconThemeController {
     }
 
     private boolean isThemeEnabled() {
-        return IconDatabase.isDrawerPackSeparate(mContext)
-                ? mThemeManager.isIconThemeEnabled(mSurface)
-                : mThemeManager.isAnyIconThemeEnabled();
+        return mSurface.needsThemedBitmaps(mContext, mThemeManager);
     }
 
     public static IconThemeController getThemedController(ThemeManager themeManager) {

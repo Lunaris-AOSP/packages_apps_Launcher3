@@ -2659,6 +2659,12 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
     }
 
+    @Nullable
+    public FastBitmapDrawable getLoadedIcon() {
+        return mIconLoadRequest == null && getTag() instanceof ItemInfoWithIcon info
+                && hasSurfaceIcon(info) ? mIcon : null;
+    }
+
     private boolean hasSurfaceIcon(ItemInfoWithIcon info) {
         return IconSurface.forItem(info).isIconLoadedFor(getContext(), info);
     }

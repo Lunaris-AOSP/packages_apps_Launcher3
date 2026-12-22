@@ -101,7 +101,9 @@ internal constructor(
          * new objects in many cases.
          */
         @JvmStatic
-        fun obtain(context: Context): LauncherIcons = context.appComponent.iconPool.obtain()
+        @JvmOverloads
+        fun obtain(context: Context, surface: IconSurface = IconSurface.HOME): LauncherIcons =
+            context.appComponent.iconPool.obtain(surface)
 
         @JvmStatic fun clearPool(context: Context) = context.appComponent.iconPool.clear()
     }

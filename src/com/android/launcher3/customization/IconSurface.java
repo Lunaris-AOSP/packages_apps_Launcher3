@@ -44,6 +44,18 @@ public enum IconSurface {
         return view instanceof FolderIcon icon ? icon.getIconSurface() : HOME;
     }
 
+    public static boolean hasSeparateIcons(@NonNull Context context) {
+        return HOME.isThemed(context) != DRAWER.isThemed(context)
+                || IconDatabase.isDrawerPackSeparate(context);
+    }
+
+    public boolean needsThemedBitmaps(
+            @NonNull Context context, @NonNull ThemeManager themeManager) {
+        return IconDatabase.isDrawerPackSeparate(context)
+                ? themeManager.isIconThemeEnabled(this)
+                : themeManager.isAnyIconThemeEnabled();
+    }
+
     public boolean isThemed(@NonNull Context context) {
         return ThemeManager.INSTANCE.get(context).isIconThemeEnabled(this);
     }
