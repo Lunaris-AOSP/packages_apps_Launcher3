@@ -175,4 +175,5 @@
     <string name="nudge_a11y_title" msgid="2126529303123687912">"Dịch chuyển"</string>
     <string name="nudge_a11y_close" msgid="4513937143817625570">"Đóng"</string>
     <string name="nudge_a11y_image" msgid="117910310515857252">"Dịch chuyển hình ảnh"</string>
+    <string name="memory_boost_applied">Đã tối ưu bộ nhớ</string>
 </resources>
