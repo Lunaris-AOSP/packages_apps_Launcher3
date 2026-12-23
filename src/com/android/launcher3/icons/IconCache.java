@@ -239,8 +239,7 @@ public class IconCache extends BaseIconCache {
         synchronized (mDrawerCacheLock) {
             oldDrawerCache = mDrawerCache;
         }
-        IconCache drawerCache =
-                IconDatabase.isDrawerPackSeparate(mContext) ? getOrCreateDrawerCache() : null;
+        IconCache drawerCache = getDrawerCache();
         boolean homeChanged = updateIconSource();
         boolean drawerChanged = drawerCache != oldDrawerCache
                 || (drawerCache != null && drawerCache.updateIconSource());
@@ -248,26 +247,9 @@ public class IconCache extends BaseIconCache {
         if (refreshAll || homeChanged) {
             updateIconParams(mIdp.fillResIconDpi, mIdp.iconBitmapSize);
         }
-        if (refreshAll || drawerChanged) {
-            refreshDrawerCache(drawerCache);
-        }
-    }
-
-    private void refreshDrawerCache(@Nullable IconCache drawerCache) {
-        if (drawerCache != null) {
+        if (drawerCache != null && (refreshAll || drawerChanged
+                || !IconDatabase.isDrawerPackSeparate(mContext))) {
             drawerCache.updateIconParams(mIdp.fillResIconDpi, mIdp.iconBitmapSize);
-            return;
-        }
-        IconCache unusedCache;
-        synchronized (mDrawerCacheLock) {
-            unusedCache = mDrawerCache;
-            mDrawerCache = null;
-        }
-        if (unusedCache != null) {
-            MODEL_EXECUTOR.execute(() -> {
-                unusedCache.clearDb();
-                unusedCache.close();
-            });
         }
     }
 
