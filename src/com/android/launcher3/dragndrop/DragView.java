@@ -127,6 +127,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     private int mItemType;
 
     private IconSurface mIconSurface = IconSurface.HOME;
+    private boolean mHasSeparateIcons;
     @Nullable private Supplier<FastBitmapDrawable> mDropIconSupplier;
     @Nullable private Drawable mDropIcon;
     private float mDropIconFadeStart;
@@ -257,8 +258,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     }
 
     public void setDropIcon(IconSurface surface, Supplier<FastBitmapDrawable> iconSupplier) {
-        mDropIconSupplier = mIconSurface != surface && IconSurface.hasSeparateIcons(getContext())
-                ? iconSupplier : null;
+        mDropIconSupplier = mHasSeparateIcons && mIconSurface != surface ? iconSupplier : null;
     }
 
     public void addDropIconFade(PendingAnimation anim) {
@@ -302,6 +302,8 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     public void setItemInfo(final ItemInfo info) {
         mItemType = info.itemType;
         mIconSurface = IconSurface.forItem(info);
+        mHasSeparateIcons = mIconSurface != IconSurface.HOME
+                && IconSurface.hasSeparateIcons(getContext(), info);
         if (info.spanX > 1 || info.spanY > 1) {
             return;
         }

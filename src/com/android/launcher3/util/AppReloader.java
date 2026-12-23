@@ -51,7 +51,10 @@ public class AppReloader {
 
     public Set<ComponentKey> withIconStyle(String iconStyle) {
         return withIcons(key ->
-                IconDatabase.getSelectionForComponent(mContext, key).equals(iconStyle));
+                IconDatabase.getSelectionForComponent(mContext, key, IconSurface.HOME)
+                        .equals(iconStyle)
+                        || IconDatabase.getSelectionForComponent(mContext, key, IconSurface.DRAWER)
+                                .equals(iconStyle));
     }
 
     private Set<ComponentKey> withIcons(Predicate<ComponentKey> filter) {

@@ -195,9 +195,19 @@ public class IconCache extends BaseIconCache {
 
     @Nullable
     public IconCache getDrawerCache() {
-        if (mSurface == IconSurface.DRAWER || !IconDatabase.isDrawerPackSeparate(mContext)) {
+        if (mSurface == IconSurface.DRAWER) {
             return null;
         }
+        if (IconDatabase.isDrawerPackSeparate(mContext)) {
+            return getOrCreateDrawerCache();
+        }
+        synchronized (mDrawerCacheLock) {
+            return mDrawerCache;
+        }
+    }
+
+    @NonNull
+    public IconCache getOrCreateDrawerCache() {
         synchronized (mDrawerCacheLock) {
             if (mDrawerCache == null) {
                 mDrawerCache = new IconCache(mContext, mIdp,
@@ -210,9 +220,18 @@ public class IconCache extends BaseIconCache {
         }
     }
 
+    public boolean isDrawerIconSeparate(@NonNull LauncherActivityInfo info) {
+        return IconDatabase.isDrawerIconSeparate(
+                mContext, info.getComponentName(), info.getUser());
+    }
+
     @Nullable
     private IconCache getDrawerCacheFor(ItemInfoWithIcon info) {
-        return IconSurface.forItem(info) == IconSurface.DRAWER ? getDrawerCache() : null;
+        return mSurface == IconSurface.HOME
+                && IconSurface.forItem(info) == IconSurface.DRAWER
+                && IconDatabase.isDrawerIconSeparate(
+                        mContext, info.getTargetComponent(), info.user)
+                ? getOrCreateDrawerCache() : null;
     }
 
     public void refreshIcons(boolean themeChanged) {
@@ -220,7 +239,8 @@ public class IconCache extends BaseIconCache {
         synchronized (mDrawerCacheLock) {
             oldDrawerCache = mDrawerCache;
         }
-        IconCache drawerCache = getDrawerCache();
+        IconCache drawerCache =
+                IconDatabase.isDrawerPackSeparate(mContext) ? getOrCreateDrawerCache() : null;
         boolean homeChanged = updateIconSource();
         boolean drawerChanged = drawerCache != oldDrawerCache
                 || (drawerCache != null && drawerCache.updateIconSource());
@@ -308,11 +328,13 @@ public class IconCache extends BaseIconCache {
      */
     public synchronized void updateIconsForPkg(@NonNull final String packageName,
             @NonNull final UserHandle user) {
-        IconCache drawerCache = getDrawerCache();
+        List<LauncherActivityInfo> apps = mLauncherApps.getActivityList(packageName, user);
+        IconCache drawerCache = mSurface == IconSurface.HOME
+                && apps.stream().anyMatch(this::isDrawerIconSeparate)
+                ? getOrCreateDrawerCache() : getDrawerCache();
         if (drawerCache != null) {
             drawerCache.updateIconsForPkg(packageName, user);
         }
-        List<LauncherActivityInfo> apps = mLauncherApps.getActivityList(packageName, user);
         if (Flags.restoreArchivedAppIconsFromDb()
                 && apps.stream().anyMatch(app -> app.getApplicationInfo().isArchived)) {
             // When archiving app icon, don't delete old icon so it can be re-used.
@@ -612,15 +634,12 @@ public class IconCache extends BaseIconCache {
      */
     public synchronized <T extends ItemInfoWithIcon> void getTitlesAndIconsInBulk(
             List<IconRequestInfo<T>> iconRequestInfos) {
-        IconCache drawerCache = getDrawerCache();
-        if (drawerCache == null) {
-            loadTitlesAndIconsInBulk(iconRequestInfos);
-            return;
-        }
         Map<Boolean, List<IconRequestInfo<T>>> requestsByDrawer = iconRequestInfos.stream()
-                .collect(partitioningBy(iconRequest ->
-                        IconSurface.forItem(iconRequest.itemInfo) == IconSurface.DRAWER));
-        drawerCache.getTitlesAndIconsInBulk(requestsByDrawer.get(true));
+                .collect(partitioningBy(
+                        iconRequest -> getDrawerCacheFor(iconRequest.itemInfo) != null));
+        if (!requestsByDrawer.get(true).isEmpty()) {
+            getOrCreateDrawerCache().getTitlesAndIconsInBulk(requestsByDrawer.get(true));
+        }
         loadTitlesAndIconsInBulk(requestsByDrawer.get(false));
     }
 

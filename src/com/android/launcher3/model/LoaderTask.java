@@ -333,12 +333,14 @@ public class LoaderTask implements Runnable {
                 mModel::onPackageIconsUpdated);
         logASplit("update AllApps icon cache finished");
 
-        IconCache drawerIconCache = mIconCache.getDrawerCache();
-        if (drawerIconCache != null) {
+        List<LauncherActivityInfo> drawerActivityList = allActivityList.stream()
+                .filter(mIconCache::isDrawerIconSeparate).toList();
+        if (!drawerActivityList.isEmpty()) {
             verifyNotStopped();
-            IconCacheUpdateHandler drawerUpdateHandler = drawerIconCache.getUpdateHandler();
+            IconCacheUpdateHandler drawerUpdateHandler =
+                    mIconCache.getOrCreateDrawerCache().getUpdateHandler();
             setIgnorePackages(drawerUpdateHandler);
-            drawerUpdateHandler.updateIcons(allActivityList,
+            drawerUpdateHandler.updateIcons(drawerActivityList,
                     LauncherActivityCachingLogic.INSTANCE,
                     mModel::onPackageIconsUpdated);
             drawerUpdateHandler.finish();

@@ -184,7 +184,8 @@ public class IconPackManager extends BroadcastReceiver {
         PackageManager pm = mContext.getPackageManager();
         try {
             if (pack.isThemed(pm)) return true;
-            String drawable = IconDatabase.getExplicitDrawableForComponent(mContext, key);
+            String drawable =
+                    IconDatabase.getExplicitDrawableForComponent(mContext, key, surface);
             if (drawable == null || pack.getDrawableId(pm, drawable) == 0) {
                 IconPack.Data data = pack.getData(pm);
                 drawable = getDefaultDrawableName(pack, data, key.componentName);
@@ -254,7 +255,7 @@ public class IconPackManager extends BroadcastReceiver {
             try {
                 IconPack.Data data = pack.getData(mContext.getPackageManager());
                 String explicitDrawable =
-                        IconDatabase.getExplicitDrawableForComponent(mContext, key);
+                        IconDatabase.getExplicitDrawableForComponent(mContext, key, surface);
                 if (explicitDrawable != null) {
                     int drawableId = mContext.getPackageManager()
                             .getResourcesForApplication(packPackage)
@@ -280,7 +281,7 @@ public class IconPackManager extends BroadcastReceiver {
             }
         } else if (!packPackage.isEmpty()) {
             // The provider is not available, save for next time.
-            IconDatabase.resetForComponent(mContext, key);
+            IconDatabase.resetForComponent(mContext, key, surface);
         }
         return null;
     }

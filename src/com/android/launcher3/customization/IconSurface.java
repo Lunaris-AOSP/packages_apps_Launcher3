@@ -44,9 +44,10 @@ public enum IconSurface {
         return view instanceof FolderIcon icon ? icon.getIconSurface() : HOME;
     }
 
-    public static boolean hasSeparateIcons(@NonNull Context context) {
+    public static boolean hasSeparateIcons(@NonNull Context context, @NonNull ItemInfo info) {
         return HOME.isThemed(context) != DRAWER.isThemed(context)
-                || IconDatabase.isDrawerPackSeparate(context);
+                || IconDatabase.isDrawerIconSeparate(
+                        context, info.getTargetComponent(), info.user);
     }
 
     public boolean needsThemedBitmaps(
@@ -73,6 +74,7 @@ public enum IconSurface {
                 || info.getTargetComponent() == null) {
             return true;
         }
-        return info.iconSurface == (IconDatabase.isDrawerPackSeparate(context) ? this : HOME);
+        return info.iconSurface == (IconDatabase.isDrawerIconSeparate(
+                context, info.getTargetComponent(), info.user) ? this : HOME);
     }
 }
