@@ -200,6 +200,13 @@
         <item>Ngày mới bắt đầu rồi. Cùng làm nên chuyện nhé.</item>
         <item>Bình minh mới, cơ hội mới.</item>
         <item>Thức dậy, nạp năng lượng và bắt đầu thôi.</item>
+        <item>Hãy để thói quen buổi sáng giúp bạn khởi động thật nhẹ nhàng.</item>
+        <item>Mặt trời đã lên, tinh thần cũng lên theo nào.</item>
+        <item>Cảm giác như một khởi đầu mới đầy hứng khởi.</item>
+        <item>Cuộc sống vừa gửi tặng bạn một ngày mới tinh.</item>
+        <item>Cả ngày hôm nay là của bạn đấy.</item>
+        <item>Thức dậy, tỏa sáng và giữ vững phong độ nhé.</item>
+        <item>Thời điểm tốt nhất để bắt đầu vẫn luôn là ngay lúc này.</item>
     </string-array>
     <string-array name="quickspace_psa_noon">
         <item>Giữ nhịp độ, đừng tự tạo áp lực.</item>
@@ -624,4 +631,5 @@
     <string name="widget_stack_swipe_direction">Hướng vuốt</string>
     <string name="widget_stack_swipe_horizontal">Trái / Phải</string>
     <string name="widget_stack_swipe_vertical">Lên / Xuống</string>
+    <string name="workspace_page_transition_title">Hiệu ứng chuyển trang</string>
 </resources>
