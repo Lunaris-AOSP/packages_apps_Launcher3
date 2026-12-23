@@ -50,6 +50,7 @@ import com.android.launcher3.states.StateAnimationConfig.SKIP_DEPTH_CONTROLLER
 import com.android.launcher3.states.StateAnimationConfig.SKIP_OVERVIEW
 import com.android.launcher3.states.StateAnimationConfig.SKIP_SCRIM
 import com.android.launcher3.uioverrides.QuickstepLauncher
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.InteractionBoost
 import com.android.quickstep.views.RecentsView
 
@@ -61,7 +62,7 @@ const val TAG = "ScalingWorkspaceRevealAnim"
  */
 class ScalingWorkspaceRevealAnim(
     private val launcher: QuickstepLauncher,
-    siblingAnimation: RectFSpringAnim?,
+    private val siblingAnimation: RectFSpringAnim?,
     windowTargetRect: RectF?,
     playAlphaReveal: Boolean = true,
     playBlur: Boolean = true,
@@ -317,6 +318,13 @@ class ScalingWorkspaceRevealAnim(
         Animations.setOngoingAnimation(launcher.workspace, animators)
         Animations.setOngoingAnimation(launcher.hotseat, animators)
         launcher.stateManager.setCurrentAnimation(animators, LauncherState.NORMAL)
+        if (siblingAnimation?.hasOnSettledListener() == true) {
+            animators.addListener(
+                AnimatorListeners.forSuccessCallback {
+                    MAIN_EXECUTOR.handler.post { launcher.stateManager.reapplyState() }
+                }
+            )
+        }
         InteractionBoost.requestForAnimation(launcher.workspace)
         animators.start()
     }

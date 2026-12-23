@@ -1771,8 +1771,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 new Rect(0, 0, mDeviceProfile.getDeviceProperties().getWidthPx(), mDeviceProfile.getDeviceProperties().getHeightPx());
         if (floatingIconView != null) {
             anim.addAnimatorListener(floatingIconView);
-            if (launcherView instanceof BubbleTextView icon) {
-                anim.setOnSettledListener(icon::playLandingImpact);
+            if (launcherView instanceof BubbleTextView icon && icon.supportsLandingImpact()) {
+                final float closeScale = AppAnimationSpeed.getCloseScale(mLauncher);
+                anim.setOnSettledListener((dx, dy, speed) ->
+                        icon.playLandingImpact(dx, dy, speed, closeScale));
             }
             floatingIconView.setOnTargetChangeListener(anim::onTargetPositionChanged);
             floatingIconView.setFastFinishRunnable(anim::end);
