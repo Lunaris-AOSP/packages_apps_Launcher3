@@ -174,6 +174,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private boolean mIsSearching;
     private String mAppDrawerStyle = AppDrawerStyle.NORMAL;
     private boolean mIsAppLibrary;
+    @Nullable private CaddySearchPillView mCaddySearchPill;
+    private final CaddyProgressiveBlur mCaddyProgressiveBlur = new CaddyProgressiveBlur();
+    private boolean mCaddySearchFocused;
+    private boolean mCaddyFocusListenerAttached;
     private boolean mShowFastScroller;
     private PageIndicatorDots mOneUiPageIndicator;
     @Nullable private OneUiPagedAllAppsView mOneUiPagedView;
@@ -304,6 +308,28 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mSearchContainer.setFocusedByDefault(true);
         }
         mSearchUiManager = (SearchUiManager) mSearchContainer;
+
+        mCaddySearchPill = new CaddySearchPillView(getContext());
+        mCaddySearchPill.setVisibility(View.GONE);
+        mCaddySearchPill.setCallbacks(new CaddySearchPillView.Callbacks() {
+            @Override
+            public void onSearchClicked() {
+                openCaddySearch();
+            }
+
+            @Override
+            public void onEditLibraryClicked() {
+                enterCaddyEditMode();
+            }
+        });
+        int pillWidth = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 248, getResources().getDisplayMetrics()));
+        int pillHeight = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 52, getResources().getDisplayMetrics()));
+        RelativeLayout.LayoutParams pillLp = new RelativeLayout.LayoutParams(pillWidth, pillHeight);
+        pillLp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        pillLp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        addView(mCaddySearchPill, pillLp);
     }
 
     public List<AllAppsRow> getAdditionalHeaderRows() {
@@ -386,6 +412,121 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             AdapterHolder holder = mAH.get(type);
             if (holder != null) holder.mAppsList.refreshCaddySuggestions();
         }
+    }
+
+    /** Enters Caddy edit mode on the active All Apps recycler view. */
+    public void enterCaddyEditMode() {
+        int activeType = getCurrentPage();
+        AdapterHolder holder = activeType >= 0 && activeType < mAH.size() ? mAH.get(activeType) : null;
+        if (holder == null || holder.mRecyclerView == null) {
+            holder = mAH.get(AdapterHolder.MAIN);
+        }
+        if (holder == null || holder.mRecyclerView == null) return;
+        for (int i = 0; i < holder.mRecyclerView.getChildCount(); i++) {
+            View child = holder.mRecyclerView.getChildAt(i);
+            if (child instanceof CaddyBoardView board) {
+                board.setEditMode(true, true);
+                return;
+            }
+        }
+    }
+
+    private void openCaddySearch() {
+        mCaddySearchFocused = true;
+        updateCaddySearchPillVisibility();
+        if (mSearchUiManager != null) {
+            View editText = mSearchUiManager.getEditText();
+            if (editText != null && !mCaddyFocusListenerAttached) {
+                mCaddyFocusListenerAttached = true;
+                View.OnFocusChangeListener existing = editText.getOnFocusChangeListener();
+                editText.setOnFocusChangeListener((v, hasFocus) -> {
+                    if (existing != null) {
+                        existing.onFocusChange(v, hasFocus);
+                    }
+                    if (!hasFocus && !isSearching() && mCaddySearchFocused) {
+                        mCaddySearchFocused = false;
+                        updateCaddySearchPillVisibility();
+                    }
+                });
+            }
+            mSearchUiManager.focusSearchField();
+        }
+    }
+
+    private void updateCaddySearchPillVisibility() {
+        if (mCaddySearchPill == null) return;
+        boolean searchHidden = "hidden".equals(getSearchBarPlacement());
+        boolean showPill = mIsAppLibrary && !isSearching() && !mCaddySearchFocused && !searchHidden;
+        if (showPill) {
+            mCaddySearchPill.applyThemeColors();
+            updateCaddySearchPillMargin();
+            mCaddySearchPill.setVisibleAnimated(true);
+            mCaddySearchPill.bringToFront();
+            if (mSearchContainer != null) {
+                mSearchContainer.setVisibility(View.GONE);
+            }
+        } else {
+            mCaddySearchPill.setVisibleAnimated(false);
+            if (mSearchContainer != null) {
+                mSearchContainer.setVisibility(searchHidden ? View.GONE : View.VISIBLE);
+            }
+        }
+        updateCaddyProgressiveBlur();
+    }
+
+    private void updateCaddyProgressiveBlur() {
+        boolean enable = mIsAppLibrary && !isSearching();
+        View container = getAppsRecyclerViewContainer();
+        if (!enable || container == null) {
+            mCaddyProgressiveBlur.clear();
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        int topInset = mInsets.top;
+        int bottomInset = Math.max(mInsets.bottom, mNavBarScrimHeight);
+        if (getRootWindowInsets() != null) {
+            android.graphics.Insets sysBars =
+                    getRootWindowInsets().getInsets(WindowInsets.Type.systemBars());
+            if (topInset == 0) topInset = sysBars.top;
+            if (bottomInset == 0) bottomInset = sysBars.bottom;
+        }
+        float topZone = Math.max(0, topInset - container.getTop()) + 64f * density;
+        float bottomZone = bottomInset + 112f * density;
+        mCaddyProgressiveBlur.update(container, true, topZone, bottomZone);
+    }
+
+    private void updateCaddySearchPillMargin() {
+        if (mCaddySearchPill == null
+                || !(mCaddySearchPill.getLayoutParams() instanceof RelativeLayout.LayoutParams lp)) {
+            return;
+        }
+        int bottomInset = Math.max(mInsets.bottom, mNavBarScrimHeight);
+        if (bottomInset == 0 && getRootWindowInsets() != null) {
+            bottomInset = getRootWindowInsets().getInsets(WindowInsets.Type.systemBars()).bottom;
+        }
+        int extra = Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, 14, getResources().getDisplayMetrics()));
+        int desiredMargin = bottomInset + extra;
+        if (lp.bottomMargin != desiredMargin) {
+            lp.bottomMargin = desiredMargin;
+            mCaddySearchPill.setLayoutParams(lp);
+        }
+    }
+
+    /** Exits Caddy edit mode if active on any visible All Apps recycler view. */
+    public boolean exitCaddyEditMode() {
+        boolean exited = false;
+        for (int type = AdapterHolder.MAIN; type <= AdapterHolder.WORK; type++) {
+            AdapterHolder holder = mAH.get(type);
+            if (holder == null || holder.mRecyclerView == null) continue;
+            for (int i = 0; i < holder.mRecyclerView.getChildCount(); i++) {
+                View child = holder.mRecyclerView.getChildAt(i);
+                if (child instanceof CaddyBoardView board && board.exitEditModeIfActive()) {
+                    exited = true;
+                }
+            }
+        }
+        return exited;
     }
 
     public SearchUiManager getSearchUiManager() {
@@ -515,6 +656,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         // IF the MotionEvent is inside the search box or handle area, and the container keeps on
         // receiving touch input, container should move down.
         if (dragLayer.isEventOverView(mSearchContainer, ev)
+                || (mCaddySearchPill != null && mCaddySearchPill.getVisibility() == VISIBLE
+                        && dragLayer.isEventOverView(mCaddySearchPill, ev))
                 || dragLayer.isEventOverView(mBottomSheetHandleArea, ev)) {
             return true;
         }
@@ -556,6 +699,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * @param clearScrim Whether to clear the all apps scrim.
      */
     public void reset(boolean animate, boolean exitSearch, boolean clearScrim) {
+        exitCaddyEditMode();
+        if (mCaddySearchFocused) {
+            mCaddySearchFocused = false;
+            updateCaddySearchPillVisibility();
+        }
         if (mOneUiPagedView != null) {
             mOneUiPagedView.setCurrentPage(0);
         }
@@ -1589,6 +1737,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     public WindowInsets dispatchApplyWindowInsets(WindowInsets insets) {
         mNavBarScrimHeight = computeNavBarScrimHeight(insets);
         applyAdapterSideAndBottomPaddings(mActivityContext.getDeviceProfile());
+        updateCaddySearchPillMargin();
+        updateCaddyProgressiveBlur();
         
         if (mSearchContainer != null && mSearchContainer.getLayoutParams() instanceof MarginLayoutParams) {
             MarginLayoutParams searchLp = (MarginLayoutParams) mSearchContainer.getLayoutParams();
@@ -1679,6 +1829,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mHeader.setActiveRV(getCurrentPage());
         }
         updateOneUiPageIndicatorState();
+        updateCaddySearchPillVisibility();
     }
 
     private void applyAdapterSideAndBottomPaddings(DeviceProfile grid) {
