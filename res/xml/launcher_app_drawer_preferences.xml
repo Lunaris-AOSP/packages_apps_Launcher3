@@ -110,6 +110,14 @@
         android:persistent="true"
         launcher:iconSpaceReserved="false" />
 
+    <SwitchPreferenceCompat
+        android:key="pref_app_drawer_universal_search"
+        android:title="@string/drawer_universal_search_title"
+        android:summary="@string/drawer_universal_search_summary"
+        android:defaultValue="true"
+        android:persistent="true"
+        launcher:iconSpaceReserved="false" />
+
     <PreferenceScreen
         android:key="pref_universal_search"
         android:title="@string/universal_search_title"

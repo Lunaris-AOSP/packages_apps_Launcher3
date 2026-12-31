@@ -148,11 +148,14 @@ public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, Strin
 
         private static final String KEY_SEARCH_PLACEMENT = "pref_allapps_search_placement";
         private static final String KEY_OPEN_KEYBOARD = "pref_drawer_open_keyboard";
+        private static final String KEY_DRAWER_UNIVERSAL_SEARCH =
+                "pref_app_drawer_universal_search";
         private static final String KEY_APP_DRAWER_STYLE = "pref_app_drawer_style";
 
         private ListPreference mSearchPlacementPref;
         private ListPreference mDrawerStylePref;
         private Preference mOpenKeyboardPref;
+        private Preference mDrawerUniversalSearchPref;
 
         @Override
         public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -173,7 +176,8 @@ public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, Strin
             mSearchPlacementPref = screen.findPreference(KEY_SEARCH_PLACEMENT);
             mDrawerStylePref = screen.findPreference(KEY_APP_DRAWER_STYLE);
             mOpenKeyboardPref = screen.findPreference(KEY_OPEN_KEYBOARD);
-            updateOpenKeyboardEnabled();
+            mDrawerUniversalSearchPref = screen.findPreference(KEY_DRAWER_UNIVERSAL_SEARCH);
+            updateSearchDependentPrefs();
             updateDrawerStyleSummary();
 
             Preference pinnedAppsPref = screen.findPreference("pref_pinned_apps_list");
@@ -302,17 +306,23 @@ public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, Strin
                 wireSearchPreferences(getPreferenceScreen());
             }
             if (KEY_SEARCH_PLACEMENT.equals(key) || KEY_APP_DRAWER_STYLE.equals(key)) {
-                updateOpenKeyboardEnabled();
+                updateSearchDependentPrefs();
                 updateDrawerStyleSummary();
             }
         }
 
-        private void updateOpenKeyboardEnabled() {
-            if (mOpenKeyboardPref == null || mSearchPlacementPref == null) return;
+        private void updateSearchDependentPrefs() {
+            if (mSearchPlacementPref == null) return;
             boolean searchVisible = !"hidden".equals(mSearchPlacementPref.getValue());
             String style = mDrawerStylePref == null
                     ? AppDrawerStyle.NORMAL : mDrawerStylePref.getValue();
-            mOpenKeyboardPref.setEnabled(searchVisible && !AppDrawerStyle.isIos(style));
+            boolean enabled = searchVisible && !AppDrawerStyle.isIos(style);
+            if (mOpenKeyboardPref != null) {
+                mOpenKeyboardPref.setEnabled(enabled);
+            }
+            if (mDrawerUniversalSearchPref != null) {
+                mDrawerUniversalSearchPref.setEnabled(enabled);
+            }
         }
 
         private void updateDrawerStyleSummary() {

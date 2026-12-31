@@ -64,6 +64,7 @@ import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.PrivateProfileManager;
 import com.android.launcher3.allapps.SearchUiManager;
 import com.android.launcher3.customization.IconSurface;
+import com.android.launcher3.search.SearchAlgorithm;
 import com.android.launcher3.search.SearchCallback;
 import com.android.launcher3.search.universal.UniversalSearchAlgorithm;
 import com.android.launcher3.util.ApiWrapper;
@@ -93,11 +94,14 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     private final SpannableStringBuilder mSearchQueryBuilder;
 
     private ActivityAllAppsContainerView<?> mAppsView;
+    private UniversalSearchAlgorithm mUniversalSearchAlgorithm;
+    private DefaultAppSearchAlgorithm mDefaultSearchAlgorithm;
     private String mResultQuery;
     private boolean mPrivateSpaceQueryHandled;
     private int mTouchAction = ACTION_NONE;
     private boolean mTouchActionCancelled;
     private boolean mUsePillSearchBar;
+    private boolean mDrawerUniversalSearchEnabled = true;
     private boolean mShowGoogleSearchActions;
     private boolean mHasGoogleApp;
 
@@ -123,7 +127,9 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     };
     private final SharedPreferences.OnSharedPreferenceChangeListener mPreferenceListener =
             (preferences, key) -> {
-                if (LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key)
+                if (LauncherPrefs.APP_DRAWER_UNIVERSAL_SEARCH.getSharedPrefKey().equals(key)) {
+                    syncDrawerUniversalSearchPreference();
+                } else if (LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key)
                         || LauncherPrefs.DOCK_THEME.getSharedPrefKey().equals(key)
                         || LauncherPrefs.HOTSEAT_QSB_OPACITY.getSharedPrefKey().equals(key)
                         || LauncherPrefs.APP_DRAWER_PILL_SEARCH_BAR.getSharedPrefKey().equals(key)
@@ -187,7 +193,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         super.onAttachedToWindow();
         mBackdropBlur.setOnCustomizationChangedListener(() -> {
             updateBlurState();
-            setUpPillSearchBackground(isUniversalSearchActive());
+            setUpPillSearchBackground(isPillSearchActive());
         });
         mBackdropBlur.onAttachedToWindow();
         mCrossWindowBlurEnabled = CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled();
@@ -198,6 +204,8 @@ public class AppsSearchContainerLayout extends ExtendedEditText
                 mPreferenceListener);
         if (mAppsView != null) {
             mAppsView.getAppsStore().addUpdateListener(this);
+            syncDrawerUniversalSearchPreference();
+            updateSearchAlgorithm();
             mSearchBarController.refreshSearchResult();
         }
         updateSearchBarStyle();
@@ -232,6 +240,8 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         if (visibility == VISIBLE) {
+            syncDrawerUniversalSearchPreference();
+            updateSearchAlgorithm();
             updateSearchBarStyle();
             postInvalidate();
         } else {
@@ -264,7 +274,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     }
 
     private boolean canDrawBlur() {
-        return isUniversalSearchActive() && mIsVisibleToUser
+        return isPillSearchActive() && mIsVisibleToUser
                 && isBlurAvailable() && isAttachedToWindow()
                 && getWidth() > 0 && getHeight() > 0
                 && getWindowVisibility() == VISIBLE;
@@ -276,7 +286,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         boolean overrideTint = enabled && mBackdropBlur.isTintOverrideEnabled();
         if (mTintOverrideActive != overrideTint) {
             mTintOverrideActive = overrideTint;
-            setUpPillSearchBackground(isUniversalSearchActive());
+            setUpPillSearchBackground(isPillSearchActive());
         }
         if (enabled) {
             mBackdropBlur.setSurfaceAlpha(Math.round(255f
@@ -288,21 +298,76 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         mBackdropBlur.setEnabled(false);
         if (mTintOverrideActive) {
             mTintOverrideActive = false;
-            setUpPillSearchBackground(isUniversalSearchActive());
+            setUpPillSearchBackground(isPillSearchActive());
         }
+    }
+
+    private boolean isDrawerUniversalSearchEnabled() {
+        return mDrawerUniversalSearchEnabled;
     }
 
     private boolean isUniversalSearchActive() {
         return mAppsView != null && mAppsView.isUniversalSearchActive();
     }
 
-    @Override
-    public void onUniversalSearchStateChanged(boolean active) {
-        if (mUsePillSearchBar) {
-            setUpPillSearchBackground(active);
+    private boolean shouldUseUniversalSearch() {
+        return mDrawerUniversalSearchEnabled || isUniversalSearchActive();
+    }
+
+    private boolean isPillSearchActive() {
+        return isUniversalSearchActive() || !TextUtils.isEmpty(mResultQuery);
+    }
+
+    private SearchAlgorithm<AdapterItem> getActiveSearchAlgorithm() {
+        if (shouldUseUniversalSearch()) {
+            if (mUniversalSearchAlgorithm == null) {
+                mUniversalSearchAlgorithm = new UniversalSearchAlgorithm(getContext());
+                mUniversalSearchAlgorithm.setQueryHandler(query -> {
+                    setText(query);
+                    setSelection(query.length());
+                });
+            }
+            return mUniversalSearchAlgorithm;
         }
+        if (mDefaultSearchAlgorithm == null) {
+            mDefaultSearchAlgorithm = new DefaultAppSearchAlgorithm(getContext(), true);
+        }
+        return mDefaultSearchAlgorithm;
+    }
+
+    private void updateSearchAlgorithm() {
+        if (mAppsView == null) {
+            return;
+        }
+        mSearchBarController.setSearchAlgorithm(getActiveSearchAlgorithm());
+    }
+
+    private void updatePillSearchActiveState() {
+        if (!mUsePillSearchBar) {
+            return;
+        }
+        setUpPillSearchBackground(isPillSearchActive());
         updateBlurState();
         invalidate();
+    }
+
+    private void syncDrawerUniversalSearchPreference() {
+        boolean enabled = LauncherPrefs.APP_DRAWER_UNIVERSAL_SEARCH.get(getContext());
+        if (mDrawerUniversalSearchEnabled == enabled) {
+            return;
+        }
+        mDrawerUniversalSearchEnabled = enabled;
+        if (!enabled && isUniversalSearchActive()) {
+            resetSearch();
+        }
+        updateSearchAlgorithm();
+        updatePillSearchActiveState();
+    }
+
+    @Override
+    public void onUniversalSearchStateChanged(boolean active) {
+        updateSearchAlgorithm();
+        updatePillSearchActiveState();
     }
 
     private void updateUniversalSearchDrawablesAndGravity() {
@@ -397,7 +462,7 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 getResources().getDimension(R.dimen.compact_search_bar_text_size));
         setPaddingRelative(Utilities.dpToPx(12), getPaddingTop(), Utilities.dpToPx(12), getPaddingBottom());
-        setUpPillSearchBackground(isUniversalSearchActive());
+        setUpPillSearchBackground(isPillSearchActive());
     }
 
     private void updateLegacySearchBarStyle() {
@@ -513,8 +578,8 @@ public class AppsSearchContainerLayout extends ExtendedEditText
             return true;
         }
         boolean handled = super.onTouchEvent(event);
-        if (handled && action == MotionEvent.ACTION_UP && mAppsView != null
-                && !mAppsView.isUniversalSearchActive()) {
+        if (handled && action == MotionEvent.ACTION_UP && isDrawerUniversalSearchEnabled()
+                && mAppsView != null && !mAppsView.isUniversalSearchActive()) {
             mAppsView.setUniversalSearchActive(true);
         }
         return handled;
@@ -613,13 +678,8 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     @Override
     public void initializeSearch(ActivityAllAppsContainerView<?> appsView) {
         mAppsView = appsView;
-        UniversalSearchAlgorithm algorithm =
-                new UniversalSearchAlgorithm(getContext());
-        algorithm.setQueryHandler(query -> {
-            setText(query);
-            setSelection(query.length());
-        });
-        mSearchBarController.initialize(algorithm, this, mLauncher, this);
+        mDrawerUniversalSearchEnabled = LauncherPrefs.APP_DRAWER_UNIVERSAL_SEARCH.get(getContext());
+        mSearchBarController.initialize(getActiveSearchAlgorithm(), this, mLauncher, this);
         if (isAttachedToWindow()) {
             mAppsView.getAppsStore().addUpdateListener(this);
         }
@@ -648,14 +708,16 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     @Override
     protected void onFocusChanged(boolean focused, int direction, Rect previouslyFocusedRect) {
         super.onFocusChanged(focused, direction, previouslyFocusedRect);
-        if (focused && mAppsView != null && !mAppsView.isUniversalSearchActive()) {
+        if (focused && isDrawerUniversalSearchEnabled() && mAppsView != null
+                && !mAppsView.isUniversalSearchActive()) {
             mAppsView.setUniversalSearchActive(true);
         }
     }
 
     @Override
     public void focusSearchField() {
-        if (mAppsView != null && !mAppsView.isUniversalSearchActive()) {
+        if (isDrawerUniversalSearchEnabled() && mAppsView != null
+                && !mAppsView.isUniversalSearchActive()) {
             mAppsView.setUniversalSearchActive(true);
         }
         mSearchBarController.focusSearchField();
@@ -685,8 +747,9 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         if (query.equalsIgnoreCase(mContext.getString(R.string.private_space_label))) {
             if (!mPrivateSpaceQueryHandled) {
                 mPrivateSpaceQueryHandled = true;
-                mAppsView.onClearSearchResult();
                 mResultQuery = null;
+                mAppsView.onClearSearchResult();
+                updatePillSearchActiveState();
                 privateSpaceQuery();
             }
             return;
@@ -695,12 +758,14 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         if (items != null) {
             if (query.trim().isEmpty() && items.isEmpty()
                     && !mAppsView.isUniversalSearchActive()) {
-                mAppsView.onClearSearchResult();
                 mResultQuery = null;
+                mAppsView.onClearSearchResult();
             } else {
-                mAppsView.setSearchResults(items, !query.equals(mResultQuery));
+                boolean queryChanged = !query.equals(mResultQuery);
                 mResultQuery = query;
+                mAppsView.setSearchResults(items, queryChanged);
             }
+            updatePillSearchActiveState();
         }
     }
 
@@ -710,9 +775,10 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         mSearchQueryBuilder.clear();
         mSearchQueryBuilder.clearSpans();
         Selection.setSelection(mSearchQueryBuilder, 0);
-        mAppsView.onClearSearchResult();
         mResultQuery = null;
         mPrivateSpaceQueryHandled = false;
+        mAppsView.onClearSearchResult();
+        updatePillSearchActiveState();
     }
 
     @Override

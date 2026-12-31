@@ -178,6 +178,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private PageIndicatorDots mOneUiPageIndicator;
     @Nullable private OneUiPagedAllAppsView mOneUiPagedView;
     private boolean mRebindAdaptersAfterSearchAnimation;
+    private boolean mForceRebindAdaptersAfterSearchAnimation;
     private int mNavBarScrimHeight = 0;
     private SearchRecyclerView mSearchRecyclerView;
     protected SearchAdapterProvider<?> mMainAdapterProvider;
@@ -413,21 +414,26 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private String getSearchBarPlacement() {
-        if (mUniversalSearchActive || isSearching()) {
+        if (mUniversalSearchActive) {
             return "top";
         }
-        return LauncherPrefs.ALL_APPS_SEARCH_PLACEMENT.get(getContext());
+        String placement = LauncherPrefs.ALL_APPS_SEARCH_PLACEMENT.get(getContext());
+        if (isSearching() && "hidden".equals(placement)) {
+            return "top";
+        }
+        return placement;
     }
 
     /** Invoke when the current search session is finished. */
     public void onClearSearchResult() {
         getMainAdapterProvider().clearHighlightedItem();
+        boolean wasUniversalSearchActive = mUniversalSearchActive;
         if (mUniversalSearchActive) {
             mUniversalSearchActive = false;
             mSearchUiManager.onUniversalSearchStateChanged(false);
         }
         animateToSearchState(false);
-        rebindAdapters(true);
+        rebindAdapters(wasUniversalSearchActive);
     }
 
     /**
@@ -488,8 +494,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     updateSearchResultsVisibility();
                     int previousPage = getCurrentPage();
                     if (mRebindAdaptersAfterSearchAnimation) {
-                        rebindAdapters(false);
                         mRebindAdaptersAfterSearchAnimation = false;
+                        rebindAdapters(false);
                     }
 
                     if (goingToSearch) {
@@ -678,9 +684,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         Log.d(TAG, "rebindAdapters: force: " + force);
         if (mSearchTransitionController.isRunning()) {
             mRebindAdaptersAfterSearchAnimation = true;
+            mForceRebindAdaptersAfterSearchAnimation |= force;
             return;
         }
-        force |= mRebindAdaptersAfterSearchAnimation;
+        force |= mForceRebindAdaptersAfterSearchAnimation;
+        mForceRebindAdaptersAfterSearchAnimation = false;
         String previousStyle = mAppDrawerStyle;
         boolean wasAppLibrary = mIsAppLibrary;
         updateAppDrawerStyle();
@@ -1195,6 +1203,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         int bottomPaddingArea = mInsets != null ? Math.max(mInsets.bottom, mNavBarScrimHeight) : mNavBarScrimHeight;
         if (bottomPaddingArea == 0 && getRootWindowInsets() != null) {
             bottomPaddingArea = getRootWindowInsets().getInsets(WindowInsets.Type.systemBars()).bottom;
+        }
+        if (getRootWindowInsets() != null) {
+            bottomPaddingArea = Math.max(bottomPaddingArea,
+                    getRootWindowInsets().getInsets(WindowInsets.Type.ime()).bottom);
         }
         if (bottomPaddingArea == 0) {
             bottomPaddingArea = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 32, getResources().getDisplayMetrics());

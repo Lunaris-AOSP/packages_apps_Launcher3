@@ -357,6 +357,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val DRAWER_OPEN_KEYBOARD = backedUpItem("pref_drawer_open_keyboard", false)
         @JvmField
         val APP_DRAWER_PILL_SEARCH_BAR = backedUpItem("pref_app_drawer_pill_search_bar", false)
+        @JvmField
+        val APP_DRAWER_UNIVERSAL_SEARCH = backedUpItem("pref_app_drawer_universal_search", true)
         @JvmField val DRAWER_SCROLLBAR = backedUpItem("pref_drawer_scrollbar", true)
         @JvmField val DRAWER_LIST = backedUpItem("pref_drawer_list", true)
         @JvmField val CADDY_FAVORITES = backedUpItem("pref_caddy_favorites", "{}")

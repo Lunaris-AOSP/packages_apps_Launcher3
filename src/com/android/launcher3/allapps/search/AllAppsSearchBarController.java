@@ -88,15 +88,24 @@ public class AllAppsSearchBarController
         mInput.setOnEditorActionListener(this);
         mInput.setOnBackKeyListener(this);
         mSearchAlgorithm = searchAlgorithm;
-        if (mSearchAlgorithm.hasEmptyQueryResults()) {
-            mInput.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus && !mResetting && mInput.getEditableText().length() == 0) {
-                    mQuery = "";
-                    mSearchAlgorithm.cancel(false);
-                    mSearchAlgorithm.doSearch("", mTextConversions, mCallback);
-                }
-            });
+        mInput.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus && !mResetting && mInput.getEditableText().length() == 0
+                    && mSearchAlgorithm != null && mSearchAlgorithm.hasEmptyQueryResults()) {
+                mQuery = "";
+                mSearchAlgorithm.cancel(false);
+                mSearchAlgorithm.doSearch("", mTextConversions, mCallback);
+            }
+        });
+    }
+
+    public void setSearchAlgorithm(SearchAlgorithm<AdapterItem> searchAlgorithm) {
+        if (mSearchAlgorithm == searchAlgorithm) {
+            return;
         }
+        if (mSearchAlgorithm != null) {
+            mSearchAlgorithm.cancel(true);
+        }
+        mSearchAlgorithm = searchAlgorithm;
     }
 
     @Override
