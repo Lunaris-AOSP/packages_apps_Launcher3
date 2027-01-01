@@ -493,6 +493,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         updateCaddyProgressiveBlur();
     }
 
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        updateCaddyProgressiveBlur();
+    }
+
     private void updateCaddyProgressiveBlur() {
         boolean enable = mIsAppLibrary && !isSearching();
         View container = getAppsRecyclerViewContainer();

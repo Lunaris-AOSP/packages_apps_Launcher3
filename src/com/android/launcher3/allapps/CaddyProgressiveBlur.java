@@ -100,38 +100,24 @@ final class CaddyProgressiveBlur {
     private float mLastTopZone = -1f;
     private float mLastBottomZone = -1f;
     private float mLastMaxBlur = -1f;
-    private boolean mActive;
-
-    private final View.OnLayoutChangeListener mLayoutListener =
-            (v, l, t, r, b, ol, ot, or, ob) -> {
-                if (mActive && v == mTargetView) {
-                    applyInternal(v, mLastTopZone, mLastBottomZone);
-                }
-            };
 
     void update(@Nullable View target, boolean enable, float topZonePx, float bottomZonePx) {
-        if (mTargetView != null && mTargetView != target) {
-            clear();
-        }
         if (target == null || !enable || !isBlurAllowed(target.getContext())) {
             clear();
             return;
         }
         if (mTargetView != target) {
+            clear();
             mTargetView = target;
-            mTargetView.addOnLayoutChangeListener(mLayoutListener);
         }
-        mActive = true;
         applyInternal(target, topZonePx, bottomZonePx);
     }
 
     void clear() {
         if (mTargetView != null) {
-            mTargetView.removeOnLayoutChangeListener(mLayoutListener);
             mTargetView.setRenderEffect(null);
             mTargetView = null;
         }
-        mActive = false;
         mLastWidth = -1f;
         mLastHeight = -1f;
         mLastTopZone = -1f;
@@ -143,8 +129,6 @@ final class CaddyProgressiveBlur {
         int w = target.getWidth();
         int h = target.getHeight();
         if (w <= 0 || h <= 0) {
-            mLastTopZone = topZonePx;
-            mLastBottomZone = bottomZonePx;
             return;
         }
         float maxBlur = Math.min(CaddyStyle.dp(target.getContext(), 22),
