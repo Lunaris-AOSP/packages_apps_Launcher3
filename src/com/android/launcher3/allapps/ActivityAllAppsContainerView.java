@@ -432,6 +432,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private void openCaddySearch() {
+        exitCaddyEditMode();
         mCaddySearchFocused = true;
         updateCaddySearchPillVisibility();
         if (mSearchUiManager != null) {
@@ -632,6 +633,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mSearchTransitionController.animateToState(goingToSearch, durationMs,
                 /* onEndRunnable = */ () -> {
                     mIsSearching = goingToSearch;
+                    if (!goingToSearch && mCaddySearchFocused) {
+                        // Focus is lost while still searching, so the focus listener skips it.
+                        View editText = mSearchUiManager.getEditText();
+                        mCaddySearchFocused = editText != null && editText.hasFocus();
+                    }
                     updateSearchResultsVisibility();
                     int previousPage = getCurrentPage();
                     if (mRebindAdaptersAfterSearchAnimation) {
