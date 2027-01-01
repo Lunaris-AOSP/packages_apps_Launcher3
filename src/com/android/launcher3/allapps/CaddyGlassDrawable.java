@@ -29,6 +29,8 @@ final class CaddyGlassDrawable extends Drawable {
     private final Path mPath = new Path();
 
     private CaddyAppLibrary.CardShape mShape;
+    private int mSurfaceColor;
+    private int mStrokeColor;
     private int mAlpha = 255;
     private float mHighlightProgress = 0f;
 
@@ -38,6 +40,21 @@ final class CaddyGlassDrawable extends Drawable {
         mSheet = sheet;
         mFillPaint.setStyle(Paint.Style.FILL);
         mStrokePaint.setStyle(Paint.Style.STROKE);
+        refreshColors();
+    }
+
+    private void refreshColors() {
+        Context context = mOwner.getContext();
+        mSurfaceColor = CaddyStyle.surfaceColor(context, mSheet, false);
+        mStrokeColor = CaddyStyle.textColor(context);
+    }
+
+    @Override
+    public boolean setVisible(boolean visible, boolean restart) {
+        if (visible) {
+            refreshColors();
+        }
+        return super.setVisible(visible, restart);
     }
 
     void setShape(CaddyAppLibrary.CardShape shape) {
@@ -124,19 +141,17 @@ final class CaddyGlassDrawable extends Drawable {
         if (bounds.isEmpty() || mAlpha == 0) {
             return;
         }
-        Context context = mOwner.getContext();
-        float density = context.getResources().getDisplayMetrics().density;
+        float density = mOwner.getResources().getDisplayMetrics().density;
 
-        int surfaceColor = CaddyStyle.surfaceColor(context, mSheet, false);
-        mFillPaint.setColor(surfaceColor);
-        mFillPaint.setAlpha((surfaceColor >>> 24) * mAlpha / 255);
+        mFillPaint.setColor(mSurfaceColor);
+        mFillPaint.setAlpha((mSurfaceColor >>> 24) * mAlpha / 255);
         canvas.drawPath(mPath, mFillPaint);
 
         int baseStrokeAlpha = mSheet ? 44 : 30;
         int strokeAlpha = Math.round((baseStrokeAlpha + 130 * mHighlightProgress) * mAlpha / 255f);
         mStrokePaint.setStrokeWidth(Math.max(1f, density * (1f + 0.85f * mHighlightProgress)));
         mStrokePaint.setColor(ColorUtils.setAlphaComponent(
-                CaddyStyle.textColor(context), Math.min(255, strokeAlpha)));
+                mStrokeColor, Math.min(255, strokeAlpha)));
         canvas.drawPath(mPath, mStrokePaint);
     }
 
