@@ -185,7 +185,9 @@ public class CaddySearchPillView extends LinearLayout {
     private void openHiddenApps() {
         Context ctx = mActivityContext.asContext();
         Utilities.showLockScreen(ctx, ctx.getString(R.string.trust_apps_manager_name), () -> {
-            Intent intent = new Intent(ctx, TrustAppsActivity.class);
+            // The taskbar overlay hosts this view from a non-activity context.
+            Intent intent = new Intent(ctx, TrustAppsActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(intent);
         });
     }
@@ -274,7 +276,7 @@ public class CaddySearchPillView extends LinearLayout {
         }
 
         void show() {
-            AbstractFloatingView.closeOpenViews(mActivityContext, false, TYPE_ACTION_POPUP);
+            AbstractFloatingView.closeOpenViews(mActivityContext, false, TYPE_CADDY_LIBRARY);
             BaseDragLayer dragLayer = mActivityContext.getDragLayer();
             if (dragLayer == null) return;
             dragLayer.getDescendantRectRelativeToSelf(mAnchor, mAnchorRect);
@@ -361,7 +363,8 @@ public class CaddySearchPillView extends LinearLayout {
 
         @Override
         protected boolean isOfType(int type) {
-            return (type & TYPE_ACTION_POPUP) != 0;
+            // Not TYPE_ACTION_POPUP: PopupContainer.getOpen() casts every view of that type.
+            return (type & TYPE_CADDY_LIBRARY) != 0;
         }
 
         @Override
