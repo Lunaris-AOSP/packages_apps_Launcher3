@@ -74,7 +74,8 @@ public class AllAppsState extends LauncherState {
     @Override
     public void onBackInvoked(Launcher launcher) {
         if (launcher.getAppsView().exitCaddyEditMode()) {
-            InteractionJankMonitorWrapper.cancel(Cuj.CUJ_LAUNCHER_CLOSE_ALL_APPS_BACK);
+            // Staying in all apps, so revert the predictive back scale.
+            onBackCancelled(launcher);
             return;
         }
         // In predictive back swipe, onBackInvoked() will be called after onBackStarted().
