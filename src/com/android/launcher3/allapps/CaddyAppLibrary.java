@@ -41,7 +41,6 @@ public final class CaddyAppLibrary {
             R.string.caddy_multimedia, R.string.news_category_label, R.string.caddy_travel,
             R.string.caddy_shopping, R.string.caddy_health, R.string.caddy_education,
             R.string.caddy_business, R.string.others_category_label};
-    // Persisted in the saved layout, parallel to AUTO_CATEGORY_LABELS. Never translate or rename.
     private static final String[] AUTO_CATEGORY_KEYS = {
             "social", "games", "utilities", "entertainment", "lifestyle", "finance",
             "productivity", "multimedia", "news", "travel", "shopping", "health", "education",
@@ -363,7 +362,6 @@ public final class CaddyAppLibrary {
         return result;
     }
 
-    /** Returns the automatic categories in display order, keyed by locale-independent card id. */
     private static LinkedHashMap<String, List<AppInfo>> buildAutoCategories(
             Context context, List<AppInfo> apps) {
         LinkedHashMap<String, List<AppInfo>> ordered = new LinkedHashMap<>();
@@ -509,7 +507,6 @@ public final class CaddyAppLibrary {
         if (existingId != null) {
             for (CardSpec spec : config.specs) {
                 if (spec.id.equals(existingId)) {
-                    // Keep following the localized title and automatic apps unless changed.
                     spec.title = !spec.custom && cleanTitle.equals(builtinTitle(context, existingId))
                             ? null : cleanTitle;
                     spec.size = size;

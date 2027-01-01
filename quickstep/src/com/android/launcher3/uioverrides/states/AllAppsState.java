@@ -74,7 +74,6 @@ public class AllAppsState extends LauncherState {
     @Override
     public void onBackInvoked(Launcher launcher) {
         if (launcher.getAppsView().exitCaddyEditMode()) {
-            // Staying in all apps, so revert the predictive back scale.
             onBackCancelled(launcher);
             return;
         }

@@ -406,7 +406,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
             refreshCaddySuggestions();
-            // Blur preferences may have changed while settings was in front.
             updateCaddyProgressiveBlur();
         }
     }
@@ -638,7 +637,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 /* onEndRunnable = */ () -> {
                     mIsSearching = goingToSearch;
                     if (!goingToSearch && mCaddySearchFocused) {
-                        // Focus is lost while still searching, so the focus listener skips it.
                         View editText = mSearchUiManager.getEditText();
                         mCaddySearchFocused = editText != null && editText.hasFocus();
                     }

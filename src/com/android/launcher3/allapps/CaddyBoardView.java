@@ -556,7 +556,6 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
                 if (mSy == null) mSy = create(property, target);
                 anim = mSy;
             }
-            // A running spring keeps its own value; resync it after a reflow moved the view.
             anim.setStartValue(property.getValue(mView));
             anim.animateToFinalPosition(target);
         }
