@@ -404,7 +404,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
-        if (hasWindowFocus) refreshCaddySuggestions();
+        if (hasWindowFocus) {
+            refreshCaddySuggestions();
+            // Blur preferences may have changed while settings was in front.
+            updateCaddyProgressiveBlur();
+        }
     }
 
     public void refreshCaddySuggestions() {
