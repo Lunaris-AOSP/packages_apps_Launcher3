@@ -34,6 +34,19 @@ public final class CaddyAppLibrary {
     private static final String BUILTIN_PREFIX = "builtin:";
     private static final String CUSTOM_PREFIX = "custom:";
 
+    private static final int[] AUTO_CATEGORY_LABELS = {
+            R.string.social_category_label, R.string.caddy_games,
+            R.string.caddy_utilities, R.string.caddy_entertainment, R.string.caddy_lifestyle,
+            R.string.caddy_finance, R.string.productivity_category_label,
+            R.string.caddy_multimedia, R.string.news_category_label, R.string.caddy_travel,
+            R.string.caddy_shopping, R.string.caddy_health, R.string.caddy_education,
+            R.string.caddy_business, R.string.others_category_label};
+    // Persisted in the saved layout, parallel to AUTO_CATEGORY_LABELS. Never translate or rename.
+    private static final String[] AUTO_CATEGORY_KEYS = {
+            "social", "games", "utilities", "entertainment", "lifestyle", "finance",
+            "productivity", "multimedia", "news", "travel", "shopping", "health", "education",
+            "business", "others"};
+
     private static final String KEY_DEFAULT_SHAPE = "default_shape";
     private static final String KEY_CARDS = "cards";
     private static final String KEY_ID = "id";
@@ -298,7 +311,7 @@ public final class CaddyAppLibrary {
                     continue;
                 }
                 String title = spec.title != null && !spec.title.isEmpty()
-                        ? spec.title : stripBuiltinPrefix(spec.id);
+                        ? spec.title : builtinTitle(context, spec.id);
                 result.add(new Category(
                         spec.id,
                         title,
@@ -310,12 +323,12 @@ public final class CaddyAppLibrary {
                         false,
                         true));
             } else {
-                String autoKey = stripBuiltinPrefix(spec.id);
-                List<AppInfo> autoApps = autoCategories.get(autoKey);
+                List<AppInfo> autoApps = autoCategories.get(spec.id);
                 if (autoApps == null || autoApps.isEmpty()) {
                     continue;
                 }
-                String title = spec.title != null && !spec.title.isEmpty() ? spec.title : autoKey;
+                String title = spec.title != null && !spec.title.isEmpty()
+                        ? spec.title : builtinTitle(context, spec.id);
                 result.add(new Category(
                         spec.id,
                         title,
@@ -331,13 +344,13 @@ public final class CaddyAppLibrary {
 
         // Append any newly discovered auto categories not yet persisted
         for (Map.Entry<String, List<AppInfo>> entry : autoCategories.entrySet()) {
-            String id = BUILTIN_PREFIX + entry.getKey();
+            String id = entry.getKey();
             if (emitted.contains(id) || entry.getValue().isEmpty()) {
                 continue;
             }
             result.add(new Category(
                     id,
-                    entry.getKey(),
+                    builtinTitle(context, id),
                     entry.getValue(),
                     CardSize.COMPACT_2X2,
                     config.defaultShape,
@@ -350,26 +363,21 @@ public final class CaddyAppLibrary {
         return result;
     }
 
+    /** Returns the automatic categories in display order, keyed by locale-independent card id. */
     private static LinkedHashMap<String, List<AppInfo>> buildAutoCategories(
             Context context, List<AppInfo> apps) {
         LinkedHashMap<String, List<AppInfo>> ordered = new LinkedHashMap<>();
         Map<String, List<AppInfo>> categories = AppsListUtils.categorizeApps(context, apps);
-        int[] order = {R.string.social_category_label, R.string.caddy_games,
-                R.string.caddy_utilities, R.string.caddy_entertainment, R.string.caddy_lifestyle,
-                R.string.caddy_finance, R.string.productivity_category_label,
-                R.string.caddy_multimedia, R.string.news_category_label, R.string.caddy_travel,
-                R.string.caddy_shopping, R.string.caddy_health, R.string.caddy_education,
-                R.string.caddy_business};
-        for (int label : order) {
-            String title = context.getString(label);
-            List<AppInfo> categoryApps = categories.remove(title);
+        for (int i = 0; i < AUTO_CATEGORY_LABELS.length; i++) {
+            List<AppInfo> categoryApps =
+                    categories.remove(context.getString(AUTO_CATEGORY_LABELS[i]));
             if (categoryApps != null && !categoryApps.isEmpty()) {
-                ordered.put(title, categoryApps);
+                ordered.put(BUILTIN_PREFIX + AUTO_CATEGORY_KEYS[i], categoryApps);
             }
         }
         for (Map.Entry<String, List<AppInfo>> entry : categories.entrySet()) {
             if (!entry.getValue().isEmpty()) {
-                ordered.put(entry.getKey(), entry.getValue());
+                ordered.put(BUILTIN_PREFIX + entry.getKey(), entry.getValue());
             }
         }
         return ordered;
@@ -393,8 +401,31 @@ public final class CaddyAppLibrary {
         return resolved;
     }
 
-    private static String stripBuiltinPrefix(String id) {
-        return id.startsWith(BUILTIN_PREFIX) ? id.substring(BUILTIN_PREFIX.length()) : id;
+    private static String builtinTitle(Context context, String id) {
+        if (!id.startsWith(BUILTIN_PREFIX)) {
+            return id;
+        }
+        String key = id.substring(BUILTIN_PREFIX.length());
+        for (int i = 0; i < AUTO_CATEGORY_KEYS.length; i++) {
+            if (AUTO_CATEGORY_KEYS[i].equals(key)) {
+                return context.getString(AUTO_CATEGORY_LABELS[i]);
+            }
+        }
+        return key;
+    }
+
+    private static boolean isAutoSelection(Context context, List<AppInfo> apps, String id,
+            Set<String> appKeys) {
+        List<AppInfo> autoApps = buildAutoCategories(context, apps).get(id);
+        if (autoApps == null || autoApps.size() != appKeys.size()) {
+            return false;
+        }
+        for (AppInfo app : autoApps) {
+            if (!appKeys.contains(appKey(context, app))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static CardShape getDefaultShape(Context context, List<AppInfo> apps) {
@@ -478,12 +509,16 @@ public final class CaddyAppLibrary {
         if (existingId != null) {
             for (CardSpec spec : config.specs) {
                 if (spec.id.equals(existingId)) {
-                    spec.title = cleanTitle;
+                    // Keep following the localized title and automatic apps unless changed.
+                    spec.title = !spec.custom && cleanTitle.equals(builtinTitle(context, existingId))
+                            ? null : cleanTitle;
                     spec.size = size;
                     spec.shape = shape;
                     spec.hidden = false;
                     if (!FAVORITES_ID.equals(existingId)) {
-                        spec.appKeys = keysList;
+                        spec.appKeys = !spec.custom
+                                && isAutoSelection(context, apps, existingId, appKeys)
+                                ? null : keysList;
                     }
                     writeLayoutConfig(context, apps, config);
                     return existingId;
@@ -522,8 +557,7 @@ public final class CaddyAppLibrary {
             existingIds.add(FAVORITES_ID);
         }
         LinkedHashMap<String, List<AppInfo>> autoCategories = buildAutoCategories(context, apps);
-        for (String autoTitle : autoCategories.keySet()) {
-            String id = BUILTIN_PREFIX + autoTitle;
+        for (String id : autoCategories.keySet()) {
             if (!existingIds.contains(id)) {
                 config.specs.add(new CardSpec(id, null, CardSize.COMPACT_2X2,
                         null, false, false, null));
