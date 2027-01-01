@@ -280,8 +280,10 @@ public class CaddySearchPillView extends LinearLayout {
             if (dragLayer == null) return;
             dragLayer.getDescendantRectRelativeToSelf(mAnchor, mAnchorRect);
             mIsOpen = true;
-            dragLayer.addView(this, new BaseDragLayer.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            BaseDragLayer.LayoutParams params = new BaseDragLayer.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            params.ignoreInsets = true;
+            dragLayer.addView(this, params);
 
             mCard.setAlpha(0f);
             mCard.setScaleX(0.88f);
