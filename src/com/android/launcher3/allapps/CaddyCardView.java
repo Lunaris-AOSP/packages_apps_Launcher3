@@ -142,8 +142,8 @@ public class CaddyCardView extends LinearLayout {
         mRemoveBadge = new RemoveBadgeView(context);
         int badgeTouch = dp(40);
         FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(badgeTouch, badgeTouch);
-        badgeLp.gravity = Gravity.TOP | Gravity.START;
-        badgeLp.setMarginStart(-dp(8));
+        badgeLp.gravity = Gravity.TOP | Gravity.LEFT;
+        badgeLp.leftMargin = -dp(8);
         badgeLp.topMargin = -dp(8);
         mRemoveBadge.setScaleX(0f);
         mRemoveBadge.setScaleY(0f);
@@ -161,8 +161,8 @@ public class CaddyCardView extends LinearLayout {
         mResizeHandle = new ResizeHandleView(context);
         int handleTouch = dp(56);
         FrameLayout.LayoutParams handleLp = new FrameLayout.LayoutParams(handleTouch, handleTouch);
-        handleLp.gravity = Gravity.BOTTOM | Gravity.END;
-        handleLp.setMarginEnd(-dp(8));
+        handleLp.gravity = Gravity.BOTTOM | Gravity.RIGHT;
+        handleLp.rightMargin = -dp(8);
         handleLp.bottomMargin = -dp(8);
         mResizeHandle.setScaleX(0.5f);
         mResizeHandle.setScaleY(0.5f);
@@ -257,8 +257,21 @@ public class CaddyCardView extends LinearLayout {
             mBoundSize = category.size;
             mBoundIsFavorites = category.isFavorites;
             mBoundApps = category.apps;
+        } else {
+            refreshIcons(mIconGrid);
         }
         setEditMode(editMode, false);
+    }
+
+    private static void refreshIcons(GridLayout grid) {
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View child = grid.getChildAt(i);
+            if (child instanceof BubbleTextView icon && icon.getTag() instanceof AppInfo app) {
+                icon.applyFromApplicationInfo(app);
+            } else if (child instanceof GridLayout mini) {
+                refreshIcons(mini);
+            }
+        }
     }
 
     void updateSizeAndIcons(CaddyAppLibrary.Category updated) {

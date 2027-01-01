@@ -236,6 +236,13 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
         }
     }
 
+    @Override
+    protected void onDetachedFromWindow() {
+        mTouchActive = false;
+        setEditMode(false, false);
+        super.onDetachedFromWindow();
+    }
+
     public void bind(BaseAllAppsAdapter.AdapterItem item,
             @Nullable OnFocusChangeListener focusListener,
             @Nullable Runnable onDataChanged) {
