@@ -354,9 +354,7 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
             int rowIndex = -1;
             for (AdapterItem item : mAdapterItems) {
                 item.rowIndex = 0;
-                if (item.viewType == BaseAllAppsAdapter.VIEW_TYPE_CADDY_FAVORITES
-                        || item.viewType == BaseAllAppsAdapter.VIEW_TYPE_CADDY_CATEGORIES
-                        || item.viewType == BaseAllAppsAdapter.VIEW_TYPE_CADDY_BOARD) {
+                if (item.viewType == BaseAllAppsAdapter.VIEW_TYPE_CADDY_BOARD) {
                     item.rowIndex = ++rowIndex;
                     numAppsInSection = 0;
                     numAppsInRow = 0;
@@ -572,17 +570,6 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
                             item.caddyApps, updated, rankedFavorites));
                     if (mAdapter != null) mAdapter.notifyItemChanged(i);
                 }
-                continue;
-            }
-            if (item.viewType != BaseAllAppsAdapter.VIEW_TYPE_CADDY_FAVORITES) continue;
-            List<AppInfo> suggestions = CaddyAppLibrary.suggestions(context, item.caddyApps,
-                    mCaddySuggestions.getScores());
-            if (!suggestions.equals(item.caddySuggestions)) {
-                View row = mAdapter == null ? null
-                        : mAdapter.getLayoutManager().findViewByPosition(i);
-                if (row instanceof CaddyRowView caddyRow && caddyRow.isInteracting()) return;
-                mAdapterItems.set(i, AdapterItem.asCaddyFavorites(item.caddyApps, suggestions));
-                if (mAdapter != null) mAdapter.notifyItemChanged(i);
             }
         }
     }

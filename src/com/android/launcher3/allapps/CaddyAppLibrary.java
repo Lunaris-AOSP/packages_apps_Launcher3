@@ -159,11 +159,6 @@ public final class CaddyAppLibrary {
             this.isFavorites = isFavorites;
             this.hasCustomApps = hasCustomApps;
         }
-
-        Category(String title, List<AppInfo> apps) {
-            this(BUILTIN_PREFIX + title, title, apps, CardSize.COMPACT_2X2,
-                    CardShape.ROUNDED, null, false, false, false);
-        }
     }
 
     private static final class CardSpec {
@@ -232,17 +227,8 @@ public final class CaddyAppLibrary {
         final List<CardSpec> specs = new ArrayList<>();
     }
 
-    public static List<Category> categories(Context context, List<AppInfo> apps) {
-        return cards(context, apps, Map.of(), false);
-    }
-
     public static List<Category> cards(Context context, List<AppInfo> apps,
             Map<PackageUserKey, Double> scores) {
-        return cards(context, apps, scores, true);
-    }
-
-    private static List<Category> cards(Context context, List<AppInfo> apps,
-            Map<PackageUserKey, Double> scores, boolean includeFavorites) {
         if (apps == null || apps.isEmpty()) {
             return List.of();
         }
@@ -264,7 +250,7 @@ public final class CaddyAppLibrary {
         Set<String> emitted = new HashSet<>();
 
         // If user has no saved Favorites entry yet, place it at top by default
-        if (includeFavorites && !specsById.containsKey(FAVORITES_ID)) {
+        if (!specsById.containsKey(FAVORITES_ID)) {
             CardSize favSize = CardSize.WIDE_4X1;
             int count = favSize == CardSize.WIDE_4X2 ? FAVORITE_MAX_COUNT : FAVORITE_COUNT;
             List<AppInfo> favApps = suggestions(context, apps, scores, count);
@@ -289,7 +275,6 @@ public final class CaddyAppLibrary {
             }
             CardShape resolvedShape = spec.shape != null ? spec.shape : config.defaultShape;
             if (FAVORITES_ID.equals(spec.id)) {
-                if (!includeFavorites) continue;
                 int count = spec.size == CardSize.WIDE_4X2 ? FAVORITE_MAX_COUNT : FAVORITE_COUNT;
                 List<AppInfo> favApps = suggestions(context, apps, scores, count);
                 String title = spec.title != null && !spec.title.isEmpty()
@@ -634,10 +619,6 @@ public final class CaddyAppLibrary {
         }
     }
 
-    public static Set<String> favorites(Context context, List<AppInfo> apps) {
-        return favorites(context, apps, FAVORITE_MAX_COUNT);
-    }
-
     public static Set<String> favorites(Context context, List<AppInfo> apps, int limit) {
         Set<String> result = new LinkedHashSet<>();
         if (apps.isEmpty()) {
@@ -674,20 +655,9 @@ public final class CaddyAppLibrary {
     }
 
     public static List<AppInfo> suggestions(Context context, List<AppInfo> apps,
-            Map<PackageUserKey, Double> scores) {
-        return suggestions(context, apps, scores, FAVORITE_COUNT);
-    }
-
-    public static List<AppInfo> suggestions(Context context, List<AppInfo> apps,
             Map<PackageUserKey, Double> scores, int count) {
         return rankSuggestions(apps, favorites(context, apps, count), scores,
                 app -> appKey(context, app), count);
-    }
-
-    static List<AppInfo> rankSuggestions(List<AppInfo> apps, Set<String> favorites,
-            Map<PackageUserKey, Double> scores,
-            java.util.function.Function<AppInfo, String> keyForApp) {
-        return rankSuggestions(apps, favorites, scores, keyForApp, FAVORITE_COUNT);
     }
 
     static List<AppInfo> rankSuggestions(List<AppInfo> apps, Set<String> favorites,

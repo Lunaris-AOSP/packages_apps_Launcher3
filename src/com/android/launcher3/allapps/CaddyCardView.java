@@ -2,7 +2,6 @@ package com.android.launcher3.allapps;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -272,10 +271,6 @@ public class CaddyCardView extends LinearLayout {
                 refreshIcons(mini);
             }
         }
-    }
-
-    void updateSizeAndIcons(CaddyAppLibrary.Category updated) {
-        updateSizeAndIcons(updated, false);
     }
 
     void updateSizeAndIcons(CaddyAppLibrary.Category updated, boolean animateMorph) {
@@ -874,7 +869,6 @@ public class CaddyCardView extends LinearLayout {
     private final class ResizeHandleView extends View {
         private final Paint mArcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF mArcRect = new RectF();
-        private boolean mResizing;
 
         ResizeHandleView(Context context) {
             super(context);
@@ -895,41 +889,6 @@ public class CaddyCardView extends LinearLayout {
             float bottom = getHeight() - inset;
             mArcRect.set(right - arcSize, bottom - arcSize, right, bottom);
             canvas.drawArc(mArcRect, 12f, 66f, false, mArcPaint);
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent ev) {
-            if (!mEditMode || mCallbacks == null) {
-                return false;
-            }
-            switch (ev.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN -> {
-                    mResizing = true;
-                    if (getParent() != null) {
-                        getParent().requestDisallowInterceptTouchEvent(true);
-                    }
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                    mCallbacks.onResizeStart(CaddyCardView.this, ev.getRawX(), ev.getRawY());
-                    return true;
-                }
-                case MotionEvent.ACTION_MOVE -> {
-                    if (mResizing) {
-                        mCallbacks.onResizeMove(CaddyCardView.this, ev.getRawX(), ev.getRawY());
-                        return true;
-                    }
-                }
-                case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (mResizing) {
-                        mResizing = false;
-                        if (getParent() != null) {
-                            getParent().requestDisallowInterceptTouchEvent(false);
-                        }
-                        mCallbacks.onResizeEnd(CaddyCardView.this);
-                        return true;
-                    }
-                }
-            }
-            return super.onTouchEvent(ev);
         }
     }
 }

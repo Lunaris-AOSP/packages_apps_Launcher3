@@ -10,7 +10,6 @@ import android.graphics.Rect;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.Editable;
@@ -24,7 +23,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.animation.PathInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -491,15 +489,6 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         close(true);
     }
 
-    public static void showCategory(ActivityContext context, CaddyAppLibrary.Category category) {
-        showCategory(context, category, null, null, null);
-    }
-
-    public static void showCategory(ActivityContext context, CaddyAppLibrary.Category category,
-            @Nullable View sourceView) {
-        showCategory(context, category, sourceView, null, null);
-    }
-
     public static void showCategory(ActivityContext context, CaddyAppLibrary.Category category,
             @Nullable View sourceView, @Nullable List<AppInfo> allApps,
             @Nullable Runnable onChanged) {
@@ -560,16 +549,7 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
 
     @Nullable
     private View getSourcePreviewGrid() {
-        if (mSourceView instanceof CaddyCardView card) {
-            return card.getIconGrid();
-        }
-        if (mSourceView instanceof ViewGroup group && group.getChildCount() > 1) {
-            View child = group.getChildAt(1);
-            if (child instanceof GridLayout) {
-                return child;
-            }
-        }
-        return null;
+        return mSourceView instanceof CaddyCardView card ? card.getIconGrid() : null;
     }
 
     private void hideSourceView() {
@@ -579,8 +559,6 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         View previewGrid = getSourcePreviewGrid();
         if (previewGrid != null) {
             previewGrid.setVisibility(View.INVISIBLE);
-        } else if (mSourceView != null) {
-            mSourceView.setVisibility(View.INVISIBLE);
         }
     }
 
@@ -591,59 +569,12 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         View previewGrid = getSourcePreviewGrid();
         if (previewGrid != null) {
             previewGrid.setVisibility(View.VISIBLE);
-        } else if (mSourceView != null) {
-            mSourceView.setVisibility(View.VISIBLE);
-            mSourceView.setAlpha(1f);
         }
     }
 
     @Nullable
     private View findSourcePreviewIcon(int appIndex) {
-        if (mSourceView instanceof CaddyCardView card) {
-            return card.findPreviewIcon(appIndex);
-        }
-        if (mSourceView == null || !(mSourceView instanceof ViewGroup group)) {
-            return null;
-        }
-        if (group.getChildCount() < 2) {
-            return null;
-        }
-        View gridView = group.getChildAt(1);
-        if (!(gridView instanceof GridLayout grid)) {
-            return null;
-        }
-        int totalApps = mApps.size();
-        if (totalApps <= 4) {
-            if (appIndex >= 0 && appIndex < grid.getChildCount()) {
-                View cell = grid.getChildAt(appIndex);
-                if (cell instanceof BubbleTextView) {
-                    return cell;
-                }
-            }
-            return null;
-        }
-        if (appIndex >= 0 && appIndex < 3) {
-            if (appIndex < grid.getChildCount()) {
-                View cell = grid.getChildAt(appIndex);
-                if (cell instanceof BubbleTextView) {
-                    return cell;
-                }
-            }
-        } else if (appIndex >= 3 && appIndex < 7) {
-            if (grid.getChildCount() > 3) {
-                View previewGrid = grid.getChildAt(3);
-                if (previewGrid instanceof GridLayout miniGrid) {
-                    int miniIndex = appIndex - 3;
-                    if (miniIndex < miniGrid.getChildCount()) {
-                        View cell = miniGrid.getChildAt(miniIndex);
-                        if (cell instanceof BubbleTextView) {
-                            return cell;
-                        }
-                    }
-                }
-            }
-        }
-        return null;
+        return mSourceView instanceof CaddyCardView card ? card.findPreviewIcon(appIndex) : null;
     }
 
     private void prepareIconTransitions() {

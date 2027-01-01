@@ -13,7 +13,6 @@
     <string name="caddy_travel">Du lịch</string>
     <string name="caddy_favorites">Ứng dụng yêu thích</string>
     <string name="caddy_edit_favorites">Chỉnh sửa ứng dụng yêu thích</string>
-    <string name="caddy_hold_to_edit">Chạm và giữ để chỉnh sửa ứng dụng yêu thích</string>
     <string name="caddy_choose_favorites">Chọn tối đa %1$d ứng dụng. Ô trống sẽ gợi ý ứng dụng dựa trên tần suất sử dụng gần đây.</string>
     <string name="caddy_favorites_count">Đã chọn %1$d / %2$d</string>
     <string name="caddy_favorites_limit">Chọn tối đa %1$d ứng dụng</string>

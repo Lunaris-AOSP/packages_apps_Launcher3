@@ -45,7 +45,7 @@ final class CaddyGlassDrawable extends Drawable {
 
     private void refreshColors() {
         Context context = mOwner.getContext();
-        mSurfaceColor = CaddyStyle.surfaceColor(context, mSheet, false);
+        mSurfaceColor = CaddyStyle.surfaceColor(context, mSheet);
         mStrokeColor = CaddyStyle.textColor(context);
     }
 
@@ -64,10 +64,6 @@ final class CaddyGlassDrawable extends Drawable {
             mOwner.invalidateOutline();
             invalidateSelf();
         }
-    }
-
-    CaddyAppLibrary.CardShape getShape() {
-        return mShape;
     }
 
     /** Highlight border intensity in [0, 1] during resize or drag-reorder. */

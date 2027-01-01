@@ -13,7 +13,6 @@
     <string name="caddy_travel">Travel</string>
     <string name="caddy_favorites">Favorite apps</string>
     <string name="caddy_edit_favorites">Edit favorite apps</string>
-    <string name="caddy_hold_to_edit">Touch and hold to edit favorite apps</string>
     <string name="caddy_choose_favorites">Choose up to %1$d apps. Empty places suggest apps based on your recent use.</string>
     <string name="caddy_favorites_count">%1$d of %2$d selected</string>
     <string name="caddy_favorites_limit">Choose up to %1$d apps</string>
