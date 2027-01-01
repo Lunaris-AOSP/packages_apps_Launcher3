@@ -156,6 +156,7 @@ public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, Strin
         private ListPreference mDrawerStylePref;
         private Preference mOpenKeyboardPref;
         private Preference mDrawerUniversalSearchPref;
+        private Preference mCaddyBlurPref;
 
         @Override
         public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -177,6 +178,9 @@ public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, Strin
             mDrawerStylePref = screen.findPreference(KEY_APP_DRAWER_STYLE);
             mOpenKeyboardPref = screen.findPreference(KEY_OPEN_KEYBOARD);
             mDrawerUniversalSearchPref = screen.findPreference(KEY_DRAWER_UNIVERSAL_SEARCH);
+            mCaddyBlurPref = screen.findPreference(
+                    LauncherPrefs.CADDY_PROGRESSIVE_BLUR.getSharedPrefKey());
+            updateCaddyPrefs();
             updateSearchDependentPrefs();
             updateDrawerStyleSummary();
 
@@ -305,9 +309,18 @@ public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, Strin
             if (LauncherPrefs.SEARCH_ENGINE.getSharedPrefKey().equals(key)) {
                 wireSearchPreferences(getPreferenceScreen());
             }
+            if (LauncherPrefs.DRAWER_LIST.getSharedPrefKey().equals(key)) {
+                updateCaddyPrefs();
+            }
             if (KEY_SEARCH_PLACEMENT.equals(key) || KEY_APP_DRAWER_STYLE.equals(key)) {
                 updateSearchDependentPrefs();
                 updateDrawerStyleSummary();
+            }
+        }
+
+        private void updateCaddyPrefs() {
+            if (mCaddyBlurPref != null) {
+                mCaddyBlurPref.setEnabled(!LauncherPrefs.DRAWER_LIST.get(requireContext()));
             }
         }
 

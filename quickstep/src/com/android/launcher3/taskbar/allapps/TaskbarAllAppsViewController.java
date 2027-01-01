@@ -135,6 +135,7 @@ final class TaskbarAllAppsViewController {
             if (toAllApps
                     && mShowKeyboard
                     && mAppsView.getSearchUiManager().getEditText() != null) {
+                mAppsView.prepareCaddySearch();
                 mAppsView.getSearchUiManager().getEditText().requestFocus();
             }
             if (toAllApps) {

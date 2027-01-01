@@ -5,7 +5,6 @@ import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.view.CrossWindowBlurListeners;
 
 import androidx.core.graphics.ColorUtils;
 
@@ -27,7 +26,7 @@ final class CaddyStyle {
                 : Themes.getAttrColor(context, android.R.attr.textColorPrimary);
     }
 
-    static int surfaceColor(Context context, boolean sheet, boolean blurEnabled) {
+    static int surfaceColor(Context context, boolean sheet) {
         int base = Themes.getAttrColor(context, R.attr.allAppsScrimColor);
         if (LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_ENABLED.get(context)) {
             base = Utilities.isDarkTheme(context)
@@ -60,9 +59,7 @@ final class CaddyStyle {
     }
 
     static Drawable background(Context context, boolean sheet) {
-        boolean blurEnabled = CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled()
-                && LauncherPrefs.BLUR_DEPTH.get(context) > 0;
-        int color = surfaceColor(context, sheet, blurEnabled);
+        int color = surfaceColor(context, sheet);
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(dp(context, sheet ? 32 : 24));

@@ -308,7 +308,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mSearchContainer.setFocusedByDefault(true);
         }
         mSearchUiManager = (SearchUiManager) mSearchContainer;
+    }
 
+    private void createCaddySearchPill() {
         mCaddySearchPill = new CaddySearchPillView(getContext());
         mCaddySearchPill.setVisibility(View.GONE);
         mCaddySearchPill.setCallbacks(new CaddySearchPillView.Callbacks() {
@@ -404,7 +406,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
-        if (hasWindowFocus) refreshCaddySuggestions();
+        if (hasWindowFocus) {
+            refreshCaddySuggestions();
+            updateCaddyProgressiveBlur();
+        }
     }
 
     public void refreshCaddySuggestions() {
@@ -432,36 +437,50 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private void openCaddySearch() {
+        prepareCaddySearch();
+        mSearchUiManager.focusSearchField();
+    }
+
+    public void prepareCaddySearch() {
+        if (!mIsAppLibrary || mCaddySearchFocused) return;
+        exitCaddyEditMode();
         mCaddySearchFocused = true;
         updateCaddySearchPillVisibility();
-        if (mSearchUiManager != null) {
-            View editText = mSearchUiManager.getEditText();
-            if (editText != null && !mCaddyFocusListenerAttached) {
-                mCaddyFocusListenerAttached = true;
-                View.OnFocusChangeListener existing = editText.getOnFocusChangeListener();
-                editText.setOnFocusChangeListener((v, hasFocus) -> {
-                    if (existing != null) {
-                        existing.onFocusChange(v, hasFocus);
-                    }
-                    if (!hasFocus && !isSearching() && mCaddySearchFocused) {
-                        mCaddySearchFocused = false;
-                        updateCaddySearchPillVisibility();
-                    }
-                });
-            }
-            mSearchUiManager.focusSearchField();
+        View editText = mSearchUiManager.getEditText();
+        if (editText != null && !mCaddyFocusListenerAttached) {
+            mCaddyFocusListenerAttached = true;
+            View.OnFocusChangeListener existing = editText.getOnFocusChangeListener();
+            editText.setOnFocusChangeListener((v, hasFocus) -> {
+                if (existing != null) {
+                    existing.onFocusChange(v, hasFocus);
+                }
+                if (!hasFocus && !isSearching() && mCaddySearchFocused) {
+                    mCaddySearchFocused = false;
+                    updateCaddySearchPillVisibility();
+                }
+            });
         }
     }
 
     private void updateCaddySearchPillVisibility() {
-        if (mCaddySearchPill == null) return;
+        if (!mIsAppLibrary) {
+            mCaddySearchFocused = false;
+            if (mCaddySearchPill != null) {
+                mCaddySearchPill.setVisibleAnimated(false);
+            }
+            mCaddyProgressiveBlur.clear();
+            return;
+        }
+        if (mCaddySearchPill == null) {
+            createCaddySearchPill();
+        }
         boolean searchHidden = "hidden".equals(getSearchBarPlacement());
-        boolean showPill = mIsAppLibrary && !isSearching() && !mCaddySearchFocused && !searchHidden;
+        boolean showPill = !isSearching() && !mUniversalSearchActive && !mCaddySearchFocused
+                && !searchHidden;
         if (showPill) {
             mCaddySearchPill.applyThemeColors();
             updateCaddySearchPillMargin();
             mCaddySearchPill.setVisibleAnimated(true);
-            mCaddySearchPill.bringToFront();
             if (mSearchContainer != null) {
                 mSearchContainer.setVisibility(View.GONE);
             }
@@ -471,6 +490,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 mSearchContainer.setVisibility(searchHidden ? View.GONE : View.VISIBLE);
             }
         }
+        updateCaddyProgressiveBlur();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
         updateCaddyProgressiveBlur();
     }
 
@@ -496,7 +521,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private void updateCaddySearchPillMargin() {
-        if (mCaddySearchPill == null
+        if (!mIsAppLibrary || mCaddySearchPill == null
                 || !(mCaddySearchPill.getLayoutParams() instanceof RelativeLayout.LayoutParams lp)) {
             return;
         }
@@ -632,6 +657,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mSearchTransitionController.animateToState(goingToSearch, durationMs,
                 /* onEndRunnable = */ () -> {
                     mIsSearching = goingToSearch;
+                    if (!goingToSearch && mCaddySearchFocused) {
+                        View editText = mSearchUiManager.getEditText();
+                        mCaddySearchFocused = editText != null && editText.hasFocus();
+                    }
                     updateSearchResultsVisibility();
                     int previousPage = getCurrentPage();
                     if (mRebindAdaptersAfterSearchAnimation) {

@@ -2,7 +2,6 @@ package com.android.launcher3.allapps;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -80,6 +79,11 @@ public class CaddyCardView extends LinearLayout {
     private float mDownRawY;
     private boolean mDraggingCard;
     private boolean mPotentialDrag;
+    private final Runnable mPickUpCard = () -> {
+        if (mPotentialDrag && mEditMode) {
+            startCardDrag(mDownRawX, mDownRawY);
+        }
+    };
 
     // Seamless surface bounds morph state (avoids squishing icons/badges/label)
     private static final float MORPH_STIFFNESS = 380f;
@@ -184,6 +188,10 @@ public class CaddyCardView extends LinearLayout {
         addView(mLabel, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
 
+    private boolean isRtl() {
+        return getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+    }
+
     public CaddyAppLibrary.Category getCategory() {
         return mCategory;
     }
@@ -257,12 +265,21 @@ public class CaddyCardView extends LinearLayout {
             mBoundSize = category.size;
             mBoundIsFavorites = category.isFavorites;
             mBoundApps = category.apps;
+        } else {
+            refreshIcons(mIconGrid);
         }
         setEditMode(editMode, false);
     }
 
-    void updateSizeAndIcons(CaddyAppLibrary.Category updated) {
-        updateSizeAndIcons(updated, false);
+    private static void refreshIcons(GridLayout grid) {
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View child = grid.getChildAt(i);
+            if (child instanceof BubbleTextView icon && icon.getTag() instanceof AppInfo app) {
+                icon.applyFromApplicationInfo(app);
+            } else if (child instanceof GridLayout mini) {
+                refreshIcons(mini);
+            }
+        }
     }
 
     void updateSizeAndIcons(CaddyAppLibrary.Category updated, boolean animateMorph) {
@@ -291,11 +308,12 @@ public class CaddyCardView extends LinearLayout {
     /** Captures each visible icon's center relative to mCardSurface before a resize. */
     private Map<AppInfo, float[]> captureIconCenters() {
         Map<AppInfo, float[]> centers = new HashMap<>();
+        float originX = isRtl() ? mSurfaceWrapper.getWidth() : 0f;
         for (int i = 0; i < mIconGrid.getChildCount(); i++) {
             View child = mIconGrid.getChildAt(i);
             if (child instanceof BubbleTextView btv && btv.getTag() instanceof AppInfo app) {
                 float cx = mIconGrid.getLeft() + child.getLeft()
-                        + child.getTranslationX() + child.getWidth() * 0.5f;
+                        + child.getTranslationX() + child.getWidth() * 0.5f - originX;
                 float cy = mIconGrid.getTop() + child.getTop()
                         + child.getTranslationY() + child.getHeight() * 0.5f;
                 centers.put(app, new float[]{cx, cy});
@@ -304,7 +322,7 @@ public class CaddyCardView extends LinearLayout {
                     View sub = mini.getChildAt(j);
                     if (sub instanceof BubbleTextView btv && btv.getTag() instanceof AppInfo app) {
                         float cx = mIconGrid.getLeft() + mini.getLeft() + sub.getLeft()
-                                + sub.getWidth() * 0.5f;
+                                + sub.getWidth() * 0.5f - originX;
                         float cy = mIconGrid.getTop() + mini.getTop() + sub.getTop()
                                 + sub.getHeight() * 0.5f;
                         centers.put(app, new float[]{cx, cy});
@@ -378,13 +396,18 @@ public class CaddyCardView extends LinearLayout {
         if (!mMorphingBounds) return;
         int curW = Math.max(1, Math.round(mCurrentMorphWidth));
         int curH = Math.max(1, Math.round(mCurrentMorphHeight));
-        mCardSurface.setRight(mCardSurface.getLeft() + curW);
+        float dw = curW - targetW;
+        float dh = curH - targetH;
+        if (isRtl()) {
+            dw = -dw;
+            mCardSurface.setLeft(mCardSurface.getRight() - curW);
+            mIconGrid.setTranslationX(-dw);
+        } else {
+            mCardSurface.setRight(mCardSurface.getLeft() + curW);
+        }
         mCardSurface.setBottom(mCardSurface.getTop() + curH);
         mCardSurface.invalidateOutline();
         mCardSurface.invalidate();
-
-        float dw = curW - targetW;
-        float dh = curH - targetH;
         mResizeHandle.setTranslationX(dw);
         mResizeHandle.setTranslationY(dh);
         mLabel.setTranslationX(dw * 0.5f);
@@ -396,7 +419,12 @@ public class CaddyCardView extends LinearLayout {
             mMorphingBounds = false;
             mCurrentMorphWidth = -1f;
             mCurrentMorphHeight = -1f;
-            mCardSurface.setRight(mCardSurface.getLeft() + Math.round(targetW));
+            if (isRtl()) {
+                mCardSurface.setLeft(mCardSurface.getRight() - Math.round(targetW));
+            } else {
+                mCardSurface.setRight(mCardSurface.getLeft() + Math.round(targetW));
+            }
+            mIconGrid.setTranslationX(0f);
             mCardSurface.setBottom(mCardSurface.getTop() + Math.round(targetH));
             mCardSurface.invalidateOutline();
             mResizeHandle.setTranslationX(0f);
@@ -407,6 +435,7 @@ public class CaddyCardView extends LinearLayout {
     }
 
     private void animateIconsFromCenters(Map<AppInfo, float[]> prevIconCenters) {
+        float originX = isRtl() ? mSurfaceWrapper.getWidth() : 0f;
         for (int i = 0; i < mIconGrid.getChildCount(); i++) {
             View child = mIconGrid.getChildAt(i);
             if (child instanceof BubbleTextView btv && btv.getTag() instanceof AppInfo app) {
@@ -414,7 +443,7 @@ public class CaddyCardView extends LinearLayout {
                 if (prev != null) {
                     float newCx = mIconGrid.getLeft() + child.getLeft() + child.getWidth() * 0.5f;
                     float newCy = mIconGrid.getTop() + child.getTop() + child.getHeight() * 0.5f;
-                    float dx = prev[0] - newCx;
+                    float dx = prev[0] + originX - newCx;
                     float dy = prev[1] - newCy;
                     if (Math.abs(dx) > 1f) {
                         child.setTranslationX(dx);
@@ -501,6 +530,9 @@ public class CaddyCardView extends LinearLayout {
     void setEditMode(boolean editMode, boolean animate) {
         boolean changed = mEditMode != editMode;
         mEditMode = editMode;
+        if (!editMode) {
+            cancelPickUp();
+        }
         if (!changed && animate) {
             return;
         }
@@ -696,20 +728,58 @@ public class CaddyCardView extends LinearLayout {
         return null;
     }
 
+    private void startCardDrag(float rawX, float rawY) {
+        cancelPickUp();
+        if (mCallbacks == null) {
+            return;
+        }
+        mDraggingCard = true;
+        disallowParentIntercept(true);
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        mCallbacks.onDragStart(this, rawX, rawY);
+    }
+
+    private void handleCardDrag(MotionEvent ev) {
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE -> {
+                if (mCallbacks != null) {
+                    mCallbacks.onDragMove(this, ev.getRawX(), ev.getRawY());
+                }
+            }
+            case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                mDraggingCard = false;
+                disallowParentIntercept(false);
+                if (mCallbacks != null) {
+                    mCallbacks.onDragEnd(this);
+                }
+            }
+        }
+    }
+
+    private void cancelPickUp() {
+        mPotentialDrag = false;
+        removeCallbacks(mPickUpCard);
+    }
+
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (mDraggingCard && ev.getActionMasked() != MotionEvent.ACTION_DOWN) {
+            handleCardDrag(ev);
+            return true;
+        }
         if (!mEditMode) {
             return super.onInterceptTouchEvent(ev);
         }
         // Let remove badge process its own tap directly
-        if (isPointInsideView(mRemoveBadge, ev.getX(), ev.getY())) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN
+                && isPointInsideView(mRemoveBadge, ev.getX(), ev.getY())) {
             return false;
         }
         // Capture any touch in the generous bottom-right corner directly for resize
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN
                 && isInResizeCorner(ev.getX(), ev.getY())) {
             mResizingCard = true;
-            mPotentialDrag = false;
+            cancelPickUp();
             mDraggingCard = false;
             disallowParentIntercept(true);
             if (mCallbacks != null) {
@@ -725,26 +795,23 @@ public class CaddyCardView extends LinearLayout {
                 mPotentialDrag = true;
                 mDraggingCard = false;
                 mResizingCard = false;
+                removeCallbacks(mPickUpCard);
+                postDelayed(mPickUpCard, (long) (ViewConfiguration.getLongPressTimeout() * 0.6f));
             }
             case MotionEvent.ACTION_MOVE -> {
                 if (mPotentialDrag) {
                     float dx = Math.abs(ev.getRawX() - mDownRawX);
                     float dy = Math.abs(ev.getRawY() - mDownRawY);
-                    if (dx > mTouchSlop || dy > mTouchSlop) {
-                        mDraggingCard = true;
-                        mPotentialDrag = false;
-                        disallowParentIntercept(true);
-                        if (mCallbacks != null) {
-                            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                            mCallbacks.onDragStart(this, ev.getRawX(), ev.getRawY());
-                        }
-                        return true;
+                    if (dx > mTouchSlop && dx >= dy) {
+                        startCardDrag(ev.getRawX(), ev.getRawY());
+                        return mDraggingCard;
+                    } else if (dy > mTouchSlop) {
+                        cancelPickUp();
                     }
                 }
             }
             case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                mPotentialDrag = false;
-                mDraggingCard = false;
+                cancelPickUp();
                 mResizingCard = false;
             }
         }
@@ -771,23 +838,10 @@ public class CaddyCardView extends LinearLayout {
             return true;
         }
         if (mDraggingCard) {
-            switch (ev.getActionMasked()) {
-                case MotionEvent.ACTION_MOVE -> {
-                    if (mCallbacks != null) {
-                        mCallbacks.onDragMove(this, ev.getRawX(), ev.getRawY());
-                    }
-                }
-                case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    mDraggingCard = false;
-                    mPotentialDrag = false;
-                    disallowParentIntercept(false);
-                    if (mCallbacks != null) {
-                        mCallbacks.onDragEnd(this);
-                    }
-                }
-            }
+            handleCardDrag(ev);
             return true;
         }
+        cancelPickUp();
         return super.onTouchEvent(ev);
     }
 
@@ -804,9 +858,9 @@ public class CaddyCardView extends LinearLayout {
             return false;
         }
         float cornerZone = dp(60);
-        float right = mSurfaceWrapper.getRight();
+        float fromEdge = isRtl() ? x - mSurfaceWrapper.getLeft() : mSurfaceWrapper.getRight() - x;
         float bottom = mSurfaceWrapper.getBottom();
-        return x >= right - cornerZone && x <= right + dp(16)
+        return fromEdge >= -dp(16) && fromEdge <= cornerZone
                 && y >= bottom - cornerZone && y <= bottom + dp(16);
     }
 
@@ -821,6 +875,7 @@ public class CaddyCardView extends LinearLayout {
 
     @Override
     protected void onDetachedFromWindow() {
+        cancelPickUp();
         cancelMorphAnimation();
         mGlassDrawable.release();
         super.onDetachedFromWindow();
@@ -861,7 +916,6 @@ public class CaddyCardView extends LinearLayout {
     private final class ResizeHandleView extends View {
         private final Paint mArcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF mArcRect = new RectF();
-        private boolean mResizing;
 
         ResizeHandleView(Context context) {
             super(context);
@@ -881,42 +935,10 @@ public class CaddyCardView extends LinearLayout {
             float right = getWidth() - inset;
             float bottom = getHeight() - inset;
             mArcRect.set(right - arcSize, bottom - arcSize, right, bottom);
+            if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
+                canvas.scale(-1f, 1f, getWidth() * 0.5f, 0f);
+            }
             canvas.drawArc(mArcRect, 12f, 66f, false, mArcPaint);
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent ev) {
-            if (!mEditMode || mCallbacks == null) {
-                return false;
-            }
-            switch (ev.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN -> {
-                    mResizing = true;
-                    if (getParent() != null) {
-                        getParent().requestDisallowInterceptTouchEvent(true);
-                    }
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                    mCallbacks.onResizeStart(CaddyCardView.this, ev.getRawX(), ev.getRawY());
-                    return true;
-                }
-                case MotionEvent.ACTION_MOVE -> {
-                    if (mResizing) {
-                        mCallbacks.onResizeMove(CaddyCardView.this, ev.getRawX(), ev.getRawY());
-                        return true;
-                    }
-                }
-                case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (mResizing) {
-                        mResizing = false;
-                        if (getParent() != null) {
-                            getParent().requestDisallowInterceptTouchEvent(false);
-                        }
-                        mCallbacks.onResizeEnd(CaddyCardView.this);
-                        return true;
-                    }
-                }
-            }
-            return super.onTouchEvent(ev);
         }
     }
 }

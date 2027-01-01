@@ -10,7 +10,6 @@ import android.graphics.Rect;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.Editable;
@@ -24,7 +23,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.animation.PathInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -98,6 +96,7 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
     private final boolean mEditing;
     @Nullable private final CaddyAppLibrary.Category mEditingCategory;
     @Nullable private final Runnable mOnChanged;
+    private final int mFavoritesLimit;
     private CaddyAppLibrary.CardSize mSelectedSize = CaddyAppLibrary.CardSize.COMPACT_2X2;
     @Nullable private CaddyAppLibrary.CardShape mSelectedShape = null;
     private final DragController mDragController;
@@ -146,8 +145,10 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         mEditing = mode != Mode.VIEW_CATEGORY;
         mEditingCategory = category;
         mOnChanged = onChanged;
+        mFavoritesLimit = category != null
+                ? category.size.maxDirectIcons() : CaddyAppLibrary.FAVORITE_COUNT;
         if (mode == Mode.EDIT_FAVORITES) {
-            mSelected = CaddyAppLibrary.favorites(getContext(), apps, CaddyAppLibrary.FAVORITE_MAX_COUNT);
+            mSelected = CaddyAppLibrary.favorites(getContext(), apps, mFavoritesLimit);
         } else if (mode == Mode.EDIT_CATEGORY) {
             mSelected = new LinkedHashSet<>();
             if (category != null) {
@@ -236,7 +237,8 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         mSelectionCount = text("", 13);
         mSelectionCount.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         if (mMode == Mode.EDIT_FAVORITES) {
-            mEditingDescription = text(getContext().getString(R.string.caddy_choose_favorites), 14);
+            mEditingDescription = text(getContext().getString(
+                    R.string.caddy_choose_favorites, mFavoritesLimit), 14);
             mEditingDescription.setPadding(0, dp(6), 0, dp(6));
             mPanel.addView(mEditingDescription);
             mEditingSelection = new LinearLayout(getContext());
@@ -487,15 +489,6 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         close(true);
     }
 
-    public static void showCategory(ActivityContext context, CaddyAppLibrary.Category category) {
-        showCategory(context, category, null, null, null);
-    }
-
-    public static void showCategory(ActivityContext context, CaddyAppLibrary.Category category,
-            @Nullable View sourceView) {
-        showCategory(context, category, sourceView, null, null);
-    }
-
     public static void showCategory(ActivityContext context, CaddyAppLibrary.Category category,
             @Nullable View sourceView, @Nullable List<AppInfo> allApps,
             @Nullable Runnable onChanged) {
@@ -503,15 +496,12 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
                 category, allApps, onChanged, sourceView).show();
     }
 
-    public static void editFavorites(ActivityContext context, List<AppInfo> apps, Runnable changed) {
-        editFavorites(context, apps, null, changed);
-    }
-
-    public static void editFavorites(ActivityContext context, List<AppInfo> apps,
+    public static void editFavorites(ActivityContext context,
+            @Nullable CaddyAppLibrary.Category category, List<AppInfo> apps,
             @Nullable View sourceView, Runnable changed) {
         if (!apps.isEmpty()) {
             new CaddyLibrarySheet(context, context.asContext().getString(R.string.caddy_edit_favorites),
-                    apps, Mode.EDIT_FAVORITES, null, apps, changed, sourceView).show();
+                    apps, Mode.EDIT_FAVORITES, category, apps, changed, sourceView).show();
         }
     }
 
@@ -559,16 +549,7 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
 
     @Nullable
     private View getSourcePreviewGrid() {
-        if (mSourceView instanceof CaddyCardView card) {
-            return card.getIconGrid();
-        }
-        if (mSourceView instanceof ViewGroup group && group.getChildCount() > 1) {
-            View child = group.getChildAt(1);
-            if (child instanceof GridLayout) {
-                return child;
-            }
-        }
-        return null;
+        return mSourceView instanceof CaddyCardView card ? card.getIconGrid() : null;
     }
 
     private void hideSourceView() {
@@ -578,8 +559,6 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         View previewGrid = getSourcePreviewGrid();
         if (previewGrid != null) {
             previewGrid.setVisibility(View.INVISIBLE);
-        } else if (mSourceView != null) {
-            mSourceView.setVisibility(View.INVISIBLE);
         }
     }
 
@@ -590,59 +569,12 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         View previewGrid = getSourcePreviewGrid();
         if (previewGrid != null) {
             previewGrid.setVisibility(View.VISIBLE);
-        } else if (mSourceView != null) {
-            mSourceView.setVisibility(View.VISIBLE);
-            mSourceView.setAlpha(1f);
         }
     }
 
     @Nullable
     private View findSourcePreviewIcon(int appIndex) {
-        if (mSourceView instanceof CaddyCardView card) {
-            return card.findPreviewIcon(appIndex);
-        }
-        if (mSourceView == null || !(mSourceView instanceof ViewGroup group)) {
-            return null;
-        }
-        if (group.getChildCount() < 2) {
-            return null;
-        }
-        View gridView = group.getChildAt(1);
-        if (!(gridView instanceof GridLayout grid)) {
-            return null;
-        }
-        int totalApps = mApps.size();
-        if (totalApps <= 4) {
-            if (appIndex >= 0 && appIndex < grid.getChildCount()) {
-                View cell = grid.getChildAt(appIndex);
-                if (cell instanceof BubbleTextView) {
-                    return cell;
-                }
-            }
-            return null;
-        }
-        if (appIndex >= 0 && appIndex < 3) {
-            if (appIndex < grid.getChildCount()) {
-                View cell = grid.getChildAt(appIndex);
-                if (cell instanceof BubbleTextView) {
-                    return cell;
-                }
-            }
-        } else if (appIndex >= 3 && appIndex < 7) {
-            if (grid.getChildCount() > 3) {
-                View previewGrid = grid.getChildAt(3);
-                if (previewGrid instanceof GridLayout miniGrid) {
-                    int miniIndex = appIndex - 3;
-                    if (miniIndex < miniGrid.getChildCount()) {
-                        View cell = miniGrid.getChildAt(miniIndex);
-                        if (cell instanceof BubbleTextView) {
-                            return cell;
-                        }
-                    }
-                }
-            }
-        }
-        return null;
+        return mSourceView instanceof CaddyCardView card ? card.findPreviewIcon(appIndex) : null;
     }
 
     private void prepareIconTransitions() {
@@ -1277,7 +1209,7 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
                     R.string.caddy_selected_apps_count, mSelected.size()));
         } else {
             mSelectionCount.setText(getContext().getString(
-                    R.string.caddy_favorites_count, mSelected.size()));
+                    R.string.caddy_favorites_count, mSelected.size(), mFavoritesLimit));
         }
     }
 
@@ -1436,8 +1368,9 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
                 holder.itemView.setOnClickListener(v -> {
                     if (!mSelected.remove(key)) {
                         if (mMode == Mode.EDIT_FAVORITES
-                                && mSelected.size() == CaddyAppLibrary.FAVORITE_COUNT) {
-                            Toast.makeText(getContext(), R.string.caddy_favorites_limit,
+                                && mSelected.size() >= mFavoritesLimit) {
+                            Toast.makeText(getContext(), getContext().getString(
+                                    R.string.caddy_favorites_limit, mFavoritesLimit),
                                     Toast.LENGTH_SHORT).show();
                             return;
                         }

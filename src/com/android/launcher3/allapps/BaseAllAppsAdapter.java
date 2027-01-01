@@ -85,10 +85,8 @@ public abstract class BaseAllAppsAdapter
     public static final int VIEW_TYPE_SEARCH_TOP_RESULT = 1 << 14;
     public static final int VIEW_TYPE_SEARCH_FILTERS = 1 << 15;
     public static final int VIEW_TYPE_SEARCH_THUMBNAILS = 1 << 16;
-    public static final int VIEW_TYPE_CADDY_FAVORITES = 1 << 17;
-    public static final int VIEW_TYPE_CADDY_CATEGORIES = 1 << 18;
-    public static final int VIEW_TYPE_CADDY_BOARD = 1 << 19;
-    public static final int NEXT_ID = 20;
+    public static final int VIEW_TYPE_CADDY_BOARD = 1 << 17;
+    public static final int NEXT_ID = 18;
 
     // Common view type masks
     public static final int VIEW_TYPE_MASK_DIVIDER = VIEW_TYPE_ALL_APPS_DIVIDER;
@@ -182,19 +180,6 @@ public abstract class BaseAllAppsAdapter
             return item;
         }
 
-        public static AdapterItem asCaddyFavorites(List<AppInfo> apps, List<AppInfo> suggestions) {
-            AdapterItem item = new AdapterItem(VIEW_TYPE_CADDY_FAVORITES);
-            item.caddyApps = List.copyOf(apps);
-            item.caddySuggestions = suggestions;
-            return item;
-        }
-
-        public static AdapterItem asCaddyCategories(List<CaddyAppLibrary.Category> categories) {
-            AdapterItem item = new AdapterItem(VIEW_TYPE_CADDY_CATEGORIES);
-            item.caddyCategories = List.copyOf(categories);
-            return item;
-        }
-
         public static AdapterItem asCaddyBoard(List<AppInfo> apps,
                 List<CaddyAppLibrary.Category> cards, List<AppInfo> rankedFavorites) {
             AdapterItem item = new AdapterItem(VIEW_TYPE_CADDY_BOARD);
@@ -221,8 +206,6 @@ public abstract class BaseAllAppsAdapter
 
         protected boolean isCountedForAccessibility() {
             return viewType == VIEW_TYPE_ICON || viewType == VIEW_TYPE_FOLDER
-                    || viewType == VIEW_TYPE_CADDY_FAVORITES
-                    || viewType == VIEW_TYPE_CADDY_CATEGORIES
                     || viewType == VIEW_TYPE_CADDY_BOARD
                     || viewType == VIEW_TYPE_SEARCH_RESULT_ROW
                     || viewType == VIEW_TYPE_SEARCH_TOP_RESULT;
@@ -268,8 +251,7 @@ public abstract class BaseAllAppsAdapter
          * as well. Returning true will prevent redrawing of thee item.
          */
         public boolean isContentSame(AdapterItem other) {
-            if (viewType == VIEW_TYPE_CADDY_FAVORITES || viewType == VIEW_TYPE_CADDY_CATEGORIES
-                    || viewType == VIEW_TYPE_CADDY_BOARD) {
+            if (viewType == VIEW_TYPE_CADDY_BOARD) {
                 return false;
             }
             if (viewType == VIEW_TYPE_SEARCH_RESULT_ROW || viewType == VIEW_TYPE_SEARCH_TOP_RESULT
@@ -358,9 +340,6 @@ public abstract class BaseAllAppsAdapter
         switch (viewType) {
             case VIEW_TYPE_CADDY_BOARD:
                 return new ViewHolder(new CaddyBoardView(mActivityContext.asContext()));
-            case VIEW_TYPE_CADDY_FAVORITES:
-            case VIEW_TYPE_CADDY_CATEGORIES:
-                return new ViewHolder(new CaddyRowView(mActivityContext.asContext()));
             case VIEW_TYPE_ICON:
                 return new ViewHolder(getIconOnCreateSetup(parent));
             case VIEW_TYPE_PRIVATE_SPACE_APP_ICON:
@@ -425,11 +404,6 @@ public abstract class BaseAllAppsAdapter
         switch (holder.getItemViewType()) {
             case VIEW_TYPE_CADDY_BOARD:
                 ((CaddyBoardView) holder.itemView).bind(mApps.getAdapterItems().get(position),
-                        mIconFocusListener, mApps::updateAdapterItems);
-                break;
-            case VIEW_TYPE_CADDY_FAVORITES:
-            case VIEW_TYPE_CADDY_CATEGORIES:
-                ((CaddyRowView) holder.itemView).bind(mApps.getAdapterItems().get(position),
                         mIconFocusListener, mApps::updateAdapterItems);
                 break;
             case VIEW_TYPE_PRIVATE_SPACE_APP_ICON:

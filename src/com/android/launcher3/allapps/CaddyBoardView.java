@@ -95,6 +95,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
     private boolean mDragOrderChanged;
     private long mLastDragSwapMs;
     @Nullable private String mLastSwappedTargetId;
+    private final Runnable mDragAutoScroll = this::autoScrollDrag;
 
     public CaddyBoardView(Context context) {
         super(context);
@@ -234,6 +235,14 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
                 mTouchActive = false;
             }
         }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        mTouchActive = false;
+        removeCallbacks(mDragAutoScroll);
+        setEditMode(false, false);
+        super.onDetachedFromWindow();
     }
 
     public void bind(BaseAllAppsAdapter.AdapterItem item,
@@ -432,6 +441,15 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
         setMeasuredDimension(totalWidth, totalHeight);
     }
 
+    private boolean isRtl() {
+        return getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+    }
+
+    private int columnLeft(int col) {
+        int visualCol = isRtl() ? 1 - col : col;
+        return getPaddingLeft() + visualCol * (mCellWidth + mCardGap);
+    }
+
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int padL = getPaddingLeft();
@@ -469,7 +487,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
                 top = y;
                 y += cardH + mRowGap;
             } else {
-                left = padL + (col == 1 ? mCellWidth + mCardGap : 0);
+                left = columnLeft(col);
                 top = y;
                 currentRowHeight = Math.max(currentRowHeight, cardH);
                 col++;
@@ -511,7 +529,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
                 card.animate().alpha(1f).setDuration(180).start();
                 continue;
             }
-            float dx = oldRect.left - card.getLeft();
+            float dx = isRtl() ? oldRect.right - card.getRight() : oldRect.left - card.getLeft();
             float dy = oldRect.top - card.getTop();
             if (Math.abs(dx) > 1f) {
                 card.setTranslationX(dx);
@@ -556,6 +574,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
                 if (mSy == null) mSy = create(property, target);
                 anim = mSy;
             }
+            anim.setStartValue(property.getValue(mView));
             anim.animateToFinalPosition(target);
         }
 
@@ -597,7 +616,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
     @Override
     public void onOpenCategory(CaddyCardView card, CaddyAppLibrary.Category category) {
         if (category.isFavorites) {
-            CaddyLibrarySheet.editFavorites(mActivityContext, mAllApps, card,
+            CaddyLibrarySheet.editFavorites(mActivityContext, category, mAllApps, card,
                     () -> notifyDataChanged(false));
         } else {
             CaddyLibrarySheet.showCategory(mActivityContext, category, card, mAllApps,
@@ -611,7 +630,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
     @Override
     public void onEditCategory(CaddyCardView card, CaddyAppLibrary.Category category) {
         if (category.isFavorites) {
-            CaddyLibrarySheet.editFavorites(mActivityContext, mAllApps, card,
+            CaddyLibrarySheet.editFavorites(mActivityContext, category, mAllApps, card,
                     () -> notifyDataChanged(false));
         } else {
             CaddyLibrarySheet.editCategory(mActivityContext, category, mAllApps, card,
@@ -662,7 +681,8 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
         if (now - mLastResizeSnapMs < RESIZE_SNAP_COOLDOWN_MS) {
             return;
         }
-        float draggedW = mResizeStartWidth + (rawX - mResizeStartRawX);
+        float dragX = rawX - mResizeStartRawX;
+        float draggedW = mResizeStartWidth + (isRtl() ? -dragX : dragX);
         float draggedH = mResizeStartHeight + (rawY - mResizeStartRawY);
         float heightMid = (mWide1RowSurfaceHeight + mWide2RowSurfaceHeight) * 0.5f;
 
@@ -776,6 +796,34 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
         }
         mDragCurRawX = rawX;
         mDragCurRawY = rawY;
+        moveDraggedCard(card);
+        removeCallbacks(mDragAutoScroll);
+        postOnAnimation(mDragAutoScroll);
+    }
+
+    private void autoScrollDrag() {
+        if (mDraggingCard == null || !(getParent() instanceof RecyclerView recyclerView)) {
+            return;
+        }
+        recyclerView.getLocationOnScreen(mScreenLoc);
+        float edge = dp(96);
+        float y = mDragCurRawY - mScreenLoc[1];
+        float bottomEdge = recyclerView.getHeight() - edge;
+        float depth = y < edge ? y - edge : Math.max(0f, y - bottomEdge);
+        int step = Math.round(Math.max(-1f, Math.min(1f, depth / edge)) * dp(10));
+        if (step == 0) {
+            return;
+        }
+        int oldTop = getTop();
+        recyclerView.scrollBy(0, step);
+        if (getTop() == oldTop) {
+            return;
+        }
+        moveDraggedCard(mDraggingCard);
+        postOnAnimation(mDragAutoScroll);
+    }
+
+    private void moveDraggedCard(CaddyCardView card) {
         updateDraggedCardPosition();
 
         long now = SystemClock.uptimeMillis();
@@ -792,13 +840,13 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
         // 1. Support dropping a 2x2 card directly into an empty right-half slot next to a solo 2x2
         boolean draggingCompact = card.getCategory() != null && !card.getCategory().size.isWide();
         if (draggingCompact) {
-            int emptyLeft = getPaddingLeft() + mCellWidth + mCardGap;
+            int emptyLeft = columnLeft(1);
             int emptyRight = emptyLeft + mCellWidth;
             for (int i = 0; i < mCardViews.size(); i++) {
                 if (i == fromIndex) continue;
                 CaddyCardView solo = mCardViews.get(i);
                 if (solo.getCategory() == null || solo.getCategory().size.isWide()) continue;
-                if (solo.getLeft() != getPaddingLeft()) continue;
+                if (solo.getLeft() != columnLeft(0)) continue;
                 boolean rightSlotEmpty = (i + 1 >= mCardViews.size())
                         || (mCardViews.get(i + 1) == card)
                         || (mCardViews.get(i + 1).getTop() > solo.getTop() + dp(4));
@@ -865,6 +913,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
             return;
         }
         mDraggingCard = null;
+        removeCallbacks(mDragAutoScroll);
         mLastSwappedTargetId = null;
         card.setElevation(0f);
         card.getGlassDrawable().setHighlightProgress(0f);
