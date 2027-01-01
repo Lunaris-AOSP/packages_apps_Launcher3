@@ -716,6 +716,9 @@ public class AppsSearchContainerLayout extends ExtendedEditText
 
     @Override
     public void focusSearchField() {
+        if (mAppsView != null) {
+            mAppsView.prepareCaddySearch();
+        }
         if (isDrawerUniversalSearchEnabled() && mAppsView != null
                 && !mAppsView.isUniversalSearchActive()) {
             mAppsView.setUniversalSearchActive(true);
