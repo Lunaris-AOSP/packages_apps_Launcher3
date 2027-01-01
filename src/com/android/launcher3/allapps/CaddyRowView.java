@@ -75,7 +75,7 @@ public class CaddyRowView extends LinearLayout {
             favorites.setContentDescription(getContext().getString(R.string.caddy_favorites));
             favorites.setStateDescription(getContext().getString(R.string.caddy_hold_to_edit));
             OnLongClickListener edit = v -> {
-                CaddyLibrarySheet.editFavorites(mActivityContext, item.caddyApps, favorites, onFavoritesChanged);
+                CaddyLibrarySheet.editFavorites(mActivityContext, null, item.caddyApps, favorites, onFavoritesChanged);
                 return true;
             };
             favorites.setOnLongClickListener(edit);

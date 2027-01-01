@@ -14,9 +14,9 @@
     <string name="caddy_favorites">Favorite apps</string>
     <string name="caddy_edit_favorites">Edit favorite apps</string>
     <string name="caddy_hold_to_edit">Touch and hold to edit favorite apps</string>
-    <string name="caddy_choose_favorites">Choose up to four apps. Empty places suggest apps based on your recent use.</string>
-    <string name="caddy_favorites_count">%1$d of 4 selected</string>
-    <string name="caddy_favorites_limit">Choose up to four apps</string>
+    <string name="caddy_choose_favorites">Choose up to %1$d apps. Empty places suggest apps based on your recent use.</string>
+    <string name="caddy_favorites_count">%1$d of %2$d selected</string>
+    <string name="caddy_favorites_limit">Choose up to %1$d apps</string>
     <string name="caddy_use_suggestions">Use suggested apps</string>
     <string name="caddy_search_apps">Search apps</string>
     <string name="caddy_no_apps">No matching apps</string>

@@ -605,7 +605,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
     @Override
     public void onOpenCategory(CaddyCardView card, CaddyAppLibrary.Category category) {
         if (category.isFavorites) {
-            CaddyLibrarySheet.editFavorites(mActivityContext, mAllApps, card,
+            CaddyLibrarySheet.editFavorites(mActivityContext, category, mAllApps, card,
                     () -> notifyDataChanged(false));
         } else {
             CaddyLibrarySheet.showCategory(mActivityContext, category, card, mAllApps,
@@ -619,7 +619,7 @@ public class CaddyBoardView extends ViewGroup implements CaddyCardView.Callbacks
     @Override
     public void onEditCategory(CaddyCardView card, CaddyAppLibrary.Category category) {
         if (category.isFavorites) {
-            CaddyLibrarySheet.editFavorites(mActivityContext, mAllApps, card,
+            CaddyLibrarySheet.editFavorites(mActivityContext, category, mAllApps, card,
                     () -> notifyDataChanged(false));
         } else {
             CaddyLibrarySheet.editCategory(mActivityContext, category, mAllApps, card,

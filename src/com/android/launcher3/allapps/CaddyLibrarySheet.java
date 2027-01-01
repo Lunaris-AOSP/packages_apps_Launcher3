@@ -98,6 +98,7 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
     private final boolean mEditing;
     @Nullable private final CaddyAppLibrary.Category mEditingCategory;
     @Nullable private final Runnable mOnChanged;
+    private final int mFavoritesLimit;
     private CaddyAppLibrary.CardSize mSelectedSize = CaddyAppLibrary.CardSize.COMPACT_2X2;
     @Nullable private CaddyAppLibrary.CardShape mSelectedShape = null;
     private final DragController mDragController;
@@ -146,8 +147,10 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         mEditing = mode != Mode.VIEW_CATEGORY;
         mEditingCategory = category;
         mOnChanged = onChanged;
+        mFavoritesLimit = category != null
+                ? category.size.maxDirectIcons() : CaddyAppLibrary.FAVORITE_COUNT;
         if (mode == Mode.EDIT_FAVORITES) {
-            mSelected = CaddyAppLibrary.favorites(getContext(), apps, CaddyAppLibrary.FAVORITE_MAX_COUNT);
+            mSelected = CaddyAppLibrary.favorites(getContext(), apps, mFavoritesLimit);
         } else if (mode == Mode.EDIT_CATEGORY) {
             mSelected = new LinkedHashSet<>();
             if (category != null) {
@@ -236,7 +239,8 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
         mSelectionCount = text("", 13);
         mSelectionCount.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         if (mMode == Mode.EDIT_FAVORITES) {
-            mEditingDescription = text(getContext().getString(R.string.caddy_choose_favorites), 14);
+            mEditingDescription = text(getContext().getString(
+                    R.string.caddy_choose_favorites, mFavoritesLimit), 14);
             mEditingDescription.setPadding(0, dp(6), 0, dp(6));
             mPanel.addView(mEditingDescription);
             mEditingSelection = new LinearLayout(getContext());
@@ -503,15 +507,12 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
                 category, allApps, onChanged, sourceView).show();
     }
 
-    public static void editFavorites(ActivityContext context, List<AppInfo> apps, Runnable changed) {
-        editFavorites(context, apps, null, changed);
-    }
-
-    public static void editFavorites(ActivityContext context, List<AppInfo> apps,
+    public static void editFavorites(ActivityContext context,
+            @Nullable CaddyAppLibrary.Category category, List<AppInfo> apps,
             @Nullable View sourceView, Runnable changed) {
         if (!apps.isEmpty()) {
             new CaddyLibrarySheet(context, context.asContext().getString(R.string.caddy_edit_favorites),
-                    apps, Mode.EDIT_FAVORITES, null, apps, changed, sourceView).show();
+                    apps, Mode.EDIT_FAVORITES, category, apps, changed, sourceView).show();
         }
     }
 
@@ -1277,7 +1278,7 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
                     R.string.caddy_selected_apps_count, mSelected.size()));
         } else {
             mSelectionCount.setText(getContext().getString(
-                    R.string.caddy_favorites_count, mSelected.size()));
+                    R.string.caddy_favorites_count, mSelected.size(), mFavoritesLimit));
         }
     }
 
@@ -1436,8 +1437,9 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
                 holder.itemView.setOnClickListener(v -> {
                     if (!mSelected.remove(key)) {
                         if (mMode == Mode.EDIT_FAVORITES
-                                && mSelected.size() == CaddyAppLibrary.FAVORITE_COUNT) {
-                            Toast.makeText(getContext(), R.string.caddy_favorites_limit,
+                                && mSelected.size() >= mFavoritesLimit) {
+                            Toast.makeText(getContext(), getContext().getString(
+                                    R.string.caddy_favorites_limit, mFavoritesLimit),
                                     Toast.LENGTH_SHORT).show();
                             return;
                         }
