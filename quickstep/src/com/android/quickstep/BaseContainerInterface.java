@@ -52,6 +52,7 @@ import androidx.annotation.UiThread;
 
 import com.android.launcher3.BuildConfig;
 import com.android.launcher3.DeviceProfile;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.R;
 import com.android.launcher3.statehandlers.DesktopVisibilityController;
@@ -420,6 +421,8 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
             int overviewActionsClaimedSpace = orientationHandler.isLayoutNaturalToLauncher()
                     ? dp.getOverviewActionsClaimedSpace()
                     : dp.getOverviewProfile().getActionsTopMarginPx();
+            boolean alignToBottom = orientationHandler.isLayoutNaturalToLauncher()
+                    && "new".equals(LauncherPrefs.RECENTS_OVERVIEW_STYLE.get(context));
             calculateTaskSizeInternal(
                     context,
                     dp,
@@ -427,7 +430,7 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
                     overviewActionsClaimedSpace,
                     res.getDimensionPixelSize(R.dimen.overview_minimum_next_prev_size) + taskMargin,
                     maxScale,
-                    Gravity.CENTER,
+                    alignToBottom ? Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM : Gravity.CENTER,
                     outRect,
                     orientationHandler);
         }
